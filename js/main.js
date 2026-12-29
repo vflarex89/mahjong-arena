@@ -28,7 +28,7 @@ import {
   removeFriend,
   subscribeToSocial
 } from "./services/cloud.js";
-import { t } from "./services/i18n.js";
+import { t, translateDifficulty, translateCategory } from "./services/i18n.js";
 import {
   renderTray,
   renderBoard,
@@ -495,6 +495,10 @@ function applyTranslations() {
   if (pwaDesc) pwaDesc.textContent = t("pwaDesc");
   const pwaBtn = document.getElementById("btn-pwa-install");
   if (pwaBtn) pwaBtn.textContent = t("pwaInstall");
+
+  if (state && badgeEl) {
+    badgeEl.textContent = translateDifficulty(state.info.cls || state.info.label);
+  }
 
   const savedLevel = getLastLevel();
   if (homeLevelInfoEl) {
@@ -1434,16 +1438,19 @@ function triggerMatchPraise(pair = [], bonus = { count: 0, magnetPairs: 0 }) {
   levelScore += gained;
   bumpScore();
 
+  const catLabel = translateCategory(pairInfo.categoryLabel);
+  const praise = PRAISE_WORDS[Math.floor(Math.random() * PRAISE_WORDS.length)];
+
   const label =
     (bonus.count || 0) > 0
       ? magnetPairs > 0
-        ? `★ Calamita x${magnetPairs}! +${gained}`
-        : `★ Bonus +${bonusPoints}!`
+        ? t("magnetCombo", { n: magnetPairs, pts: gained })
+        : t("bonusPoints", { pts: bonusPoints })
       : comboStreak >= 3
-        ? `Combo x${comboStreak} · ${pairInfo.categoryLabel}! +${gained}`
+        ? t("combo3", { n: comboStreak, cat: catLabel, pts: gained })
         : comboStreak === 2
-          ? `Doppietta · ${pairInfo.categoryLabel}! +${gained}`
-          : `${pairInfo.categoryLabel} · ${PRAISE_WORDS[Math.floor(Math.random() * PRAISE_WORDS.length)]} +${gained}`;
+          ? t("combo2", { cat: catLabel, pts: gained })
+          : t("matchSingle", { cat: catLabel, praise, pts: gained });
 
   spawnMatchCallout(trayEl, label);
 }
@@ -1469,6 +1476,7 @@ function syncUI(status = "ok") {
     clearHintRings();
     const rewardPower = grantCompletionReward();
     const rewardLabel = t(rewardPower) || POWER_LABELS[rewardPower] || rewardPower;
+    const diffLabel = translateDifficulty(state.info.cls || state.info.label);
 
     saveLevelCompletion(state.level, {
       timeSeconds: timerSeconds,
@@ -1481,7 +1489,7 @@ function syncUI(status = "ok") {
 
     showModal(modalRootEl, {
       variant: "victory",
-      badgeText: `${t("completed")} · ${state.info.label}`,
+      badgeText: `${t("completed")} · ${diffLabel}`,
       title: playerName ? t("victoryTitleNamed", { name: playerName }) : t("victoryTitle"),
       message: t("rewardUnlocked", { r: rewardLabel }),
       scoreCounter: {
@@ -1612,7 +1620,7 @@ function loadLevel(level, forceNewSeed = false) {
   pushProfileToCloud(state.level);
 
   levelInputEl.value = String(state.level);
-  badgeEl.textContent = state.info.label;
+  badgeEl.textContent = translateDifficulty(state.info.cls || state.info.label);
   badgeEl.className = `badge ${state.info.cls}`;
 
   startTimer();

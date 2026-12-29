@@ -9,6 +9,34 @@ export const SUPPORTED_LANGS = [
   { code: "pt", label: "Português", flag: "🇵🇹" }
 ];
 
+const DIFFICULTY_MAP = {
+  easy: { it: "Facile", en: "Easy", es: "Fácil", fr: "Facile", de: "Leicht", pt: "Fácil" },
+  medium: { it: "Medio", en: "Medium", es: "Medio", fr: "Moyen", de: "Mittel", pt: "Médio" },
+  hard: { it: "Difficile", en: "Hard", es: "Difícil", fr: "Difficile", de: "Schwer", pt: "Difícil" },
+  "super-hard": {
+    it: "Molto difficile",
+    en: "Very hard",
+    es: "Muy difícil",
+    fr: "Très difficile",
+    de: "Sehr schwer",
+    pt: "Muito difícil"
+  },
+  extreme: { it: "Estremo", en: "Extreme", es: "Extremo", fr: "Extrême", de: "Extrem", pt: "Extremo" }
+};
+
+const CATEGORY_MAP = {
+  "caratteri": { it: "Caratteri", en: "Characters", es: "Caracteres", fr: "Caractères", de: "Zeichen", pt: "Caracteres" },
+  "cerchi": { it: "Cerchi", en: "Circles", es: "Círculos", fr: "Cercles", de: "Kreise", pt: "Círculos" },
+  "bambù": { it: "Bambù", en: "Bamboo", es: "Bambú", fr: "Bambou", de: "Bambus", pt: "Bambu" },
+  "bambu": { it: "Bambù", en: "Bamboo", es: "Bambú", fr: "Bambou", de: "Bambus", pt: "Bambu" },
+  "onori": { it: "Onori", en: "Honors", es: "Honores", fr: "Honneurs", de: "Ehren", pt: "Honras" },
+  "fiori": { it: "Fiori", en: "Flowers", es: "Flores", fr: "Fleurs", de: "Blumen", pt: "Flores" },
+  "stagioni": { it: "Stagioni", en: "Seasons", es: "Estaciones", fr: "Saisons", de: "Jahreszeiten", pt: "Estações" },
+  "speciali": { it: "Speciali", en: "Specials", es: "Especiales", fr: "Spéciaux", de: "Spezial", pt: "Especiais" },
+  "magia": { it: "Magia", en: "Magic", es: "Magia", fr: "Magie", de: "Magie", pt: "Magia" },
+  "coppia": { it: "Coppia", en: "Pair", es: "Pareja", fr: "Paire", de: "Paar", pt: "Par" }
+};
+
 const TRANSLATIONS = {
   it: {
     play: "GIOCA",
@@ -79,7 +107,12 @@ const TRANSLATIONS = {
     pwaInstall: "Installa",
     pwaGotIt: "Ho capito",
     pwaIos: "Tocca Condividi ⎙ e scegli 'Aggiungi alla schermata Home'.",
-    pwaAndroid: "Tocca il menu ⋮ del browser e scegli 'Installa app' o 'Aggiungi a schermata Home'."
+    pwaAndroid: "Tocca il menu ⋮ del browser e scegli 'Installa app' o 'Aggiungi a schermata Home'.",
+    magnetCombo: "★ Calamita x{n}! +{pts}",
+    bonusPoints: "★ Bonus +{pts}!",
+    combo3: "Combo x{n} · {cat}! +{pts}",
+    combo2: "Doppietta · {cat}! +{pts}",
+    matchSingle: "{cat} · {praise} +{pts}"
   },
   en: {
     play: "PLAY",
@@ -150,7 +183,12 @@ const TRANSLATIONS = {
     pwaInstall: "Install",
     pwaGotIt: "Got it",
     pwaIos: "Tap Share ⎙ and choose 'Add to Home Screen'.",
-    pwaAndroid: "Tap the ⋮ browser menu and choose 'Install app' or 'Add to Home screen'."
+    pwaAndroid: "Tap the ⋮ browser menu and choose 'Install app' or 'Add to Home screen'.",
+    magnetCombo: "★ Magnet x{n}! +{pts}",
+    bonusPoints: "★ Bonus +{pts}!",
+    combo3: "Combo x{n} · {cat}! +{pts}",
+    combo2: "Double · {cat}! +{pts}",
+    matchSingle: "{cat} · {praise} +{pts}"
   },
   es: {
     play: "JUGAR",
@@ -221,7 +259,12 @@ const TRANSLATIONS = {
     pwaInstall: "Instalar",
     pwaGotIt: "Entendido",
     pwaIos: "Toca Compartir ⎙ y 'Añadir a pantalla de inicio'.",
-    pwaAndroid: "Toca el menú ⋮ y elige 'Instalar app'."
+    pwaAndroid: "Toca el menú ⋮ y elige 'Instalar app'.",
+    magnetCombo: "★ Imán x{n}! +{pts}",
+    bonusPoints: "★ Bonus +{pts}!",
+    combo3: "Combo x{n} · {cat}! +{pts}",
+    combo2: "Doble · {cat}! +{pts}",
+    matchSingle: "{cat} · {praise} +{pts}"
   },
   fr: {
     play: "JOUER",
@@ -292,7 +335,12 @@ const TRANSLATIONS = {
     pwaInstall: "Installer",
     pwaGotIt: "Compris",
     pwaIos: "Touchez Partager ⎙ puis 'Sur l'écran d'accueil'.",
-    pwaAndroid: "Ouvrez le menu ⋮ puis 'Installer l'application'."
+    pwaAndroid: "Ouvrez le menu ⋮ puis 'Installer l'application'.",
+    magnetCombo: "★ Aimant x{n}! +{pts}",
+    bonusPoints: "★ Bonus +{pts}!",
+    combo3: "Combo x{n} · {cat}! +{pts}",
+    combo2: "Double · {cat}! +{pts}",
+    matchSingle: "{cat} · {praise} +{pts}"
   },
   de: {
     play: "SPIELEN",
@@ -363,7 +411,12 @@ const TRANSLATIONS = {
     pwaInstall: "Installieren",
     pwaGotIt: "Verstanden",
     pwaIos: "Tippe auf Teilen ⎙ und 'Zum Home-Bildschirm'.",
-    pwaAndroid: "Tippe auf ⋮ und wähle 'App installieren'."
+    pwaAndroid: "Tippe auf ⋮ und wähle 'App installieren'.",
+    magnetCombo: "★ Magnet x{n}! +{pts}",
+    bonusPoints: "★ Bonus +{pts}!",
+    combo3: "Kombo x{n} · {cat}! +{pts}",
+    combo2: "Doppelt · {cat}! +{pts}",
+    matchSingle: "{cat} · {praise} +{pts}"
   },
   pt: {
     play: "JOGAR",
@@ -434,7 +487,12 @@ const TRANSLATIONS = {
     pwaInstall: "Instalar",
     pwaGotIt: "Entendi",
     pwaIos: "Toque em Compartilhar ⎙ e 'Adicionar à Tela de Início'.",
-    pwaAndroid: "Toque no menu ⋮ e escolha 'Instalar app'."
+    pwaAndroid: "Toque no menu ⋮ e escolha 'Instalar app'.",
+    magnetCombo: "★ Ímã x{n}! +{pts}",
+    bonusPoints: "★ Bônus +{pts}!",
+    combo3: "Combo x{n} · {cat}! +{pts}",
+    combo2: "Dupla · {cat}! +{pts}",
+    matchSingle: "{cat} · {praise} +{pts}"
   }
 };
 
@@ -479,4 +537,24 @@ export function t(key, vars = {}) {
     str = str.replaceAll(`{${k}}`, String(v));
   }
   return str;
+}
+
+export function translateDifficulty(clsOrLabel) {
+  const key = String(clsOrLabel || "").toLowerCase().trim();
+  const byCls = DIFFICULTY_MAP[key];
+  if (byCls) return byCls[currentLang] || byCls.en || clsOrLabel;
+
+  const byLabel = Object.values(DIFFICULTY_MAP).find(
+    (entry) => Object.values(entry).some((v) => v.toLowerCase() === key)
+  );
+  if (byLabel) return byLabel[currentLang] || byLabel.en || clsOrLabel;
+  return clsOrLabel;
+}
+
+export function translateCategory(rawLabel) {
+  const key = String(rawLabel || "").toLowerCase().trim();
+  if (!key) return t("matchSingle" ? "pair" : "Coppia");
+  const entry = CATEGORY_MAP[key];
+  if (entry) return entry[currentLang] || entry.en || rawLabel;
+  return rawLabel;
 }
