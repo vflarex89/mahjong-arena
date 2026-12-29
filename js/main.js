@@ -21,6 +21,7 @@ import {
 import {
   getOrCreateFriendCode,
   syncPlayerProfileToCloud,
+  searchPlayersByName,
   sendFriendRequest,
   acceptFriendRequest,
   declineFriendRequest,
@@ -355,7 +356,7 @@ let playerAvatarId = getSavedAvatarId();
 const playerNationality = detectUserNationality();
 const playerFriendCode = getOrCreateFriendCode();
 
-let socialState = { friends: [], incomingRequests: [] };
+let socialState = { friends: [], incomingRequests: [], sentRequests: [] };
 let refreshFriendsModalFn = null;
 
 function getAvatarById(id) {
@@ -488,6 +489,9 @@ function openFriendsModal() {
   pushProfileToCloud();
   hideModal(modalRootEl);
 
+  let lastSearchResults = [];
+  let hasSearched = false;
+
   const backdrop = document.createElement("div");
   backdrop.className = "modal-backdrop";
 
@@ -498,50 +502,34 @@ function openFriendsModal() {
   title.className = "modal-title";
   title.textContent = "Amici";
 
-  const codeBox = document.createElement("div");
-  codeBox.className = "friend-code-box";
+  const searchRow = document.createElement("div");
+  searchRow.className = "friend-add-row";
+  const searchInput = document.createElement("input");
+  searchInput.type = "text";
+  searchInput.className = "username-input";
+  searchInput.style.textTransform = "none";
+  searchInput.style.letterSpacing = "normal";
+  searchInput.placeholder = "Cerca giocatore per nome...";
+  searchInput.maxLength = 20;
 
-  const codeMeta = document.createElement("div");
-  codeMeta.className = "friend-code-meta";
-  const codeLabel = document.createElement("span");
-  codeLabel.className = "friend-code-label";
-  codeLabel.textContent = "Il tuo Codice Amico";
-  const codeValue = document.createElement("span");
-  codeValue.className = "friend-code-value";
-  codeValue.textContent = playerFriendCode;
-  codeMeta.append(codeLabel, codeValue);
-
-  const copyBtn = document.createElement("button");
-  copyBtn.type = "button";
-  copyBtn.className = "friend-btn-sm";
-  copyBtn.textContent = "Copia";
-  copyBtn.addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.writeText(playerFriendCode);
-      copyBtn.textContent = "Copiato ✓";
-      setTimeout(() => {
-        copyBtn.textContent = "Copia";
-      }, 1500);
-    } catch {}
-  });
-  codeBox.append(codeMeta, copyBtn);
-
-  const addRow = document.createElement("div");
-  addRow.className = "friend-add-row";
-  const codeInput = document.createElement("input");
-  codeInput.type = "text";
-  codeInput.className = "username-input";
-  codeInput.placeholder = "Inserisci codice (es. MA-4K9P)";
-  codeInput.maxLength = 7;
-
-  const addBtn = document.createElement("button");
-  addBtn.type = "button";
-  addBtn.className = "primary";
-  addBtn.textContent = "Aggiungi";
-  addRow.append(codeInput, addBtn);
+  const searchBtn = document.createElement("button");
+  searchBtn.type = "button";
+  searchBtn.className = "primary";
+  searchBtn.textContent = "Cerca";
+  searchRow.append(searchInput, searchBtn);
 
   const feedbackEl = document.createElement("div");
   feedbackEl.className = "form-error";
+
+  const searchSection = document.createElement("div");
+  searchSection.className = "friend-section";
+  searchSection.style.display = "none";
+  const searchTitle = document.createElement("div");
+  searchTitle.className = "friend-section-title";
+  searchTitle.textContent = "Risultati ricerca";
+  const searchList = document.createElement("div");
+  searchList.className = "friend-list";
+  searchSection.append(searchTitle, searchList);
 
   const reqSection = document.createElement("div");
   reqSection.className = "friend-section";
@@ -575,7 +563,75 @@ function openFriendsModal() {
   closeBtn.addEventListener("click", closeModal);
   actions.appendChild(closeBtn);
 
+  function renderSearchResults() {
+    if (!hasSearched) {
+      searchSection.style.display = "none";
+      return;
+    }
+    searchSection.style.display = "flex";
+    searchList.innerHTML = "";
+
+    if (lastSearchResults.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "friend-empty";
+      empty.textContent = "Nessun giocatore trovato con questo nome.";
+      searchList.appendChild(empty);
+      return;
+    }
+
+    const friendCodeSet = new Set(socialState.friends.map((f) => f.code));
+    const sentCodeSet = new Set(socialState.sentRequests || []);
+
+    for (const player of lastSearchResults) {
+      const avatar = getAvatarById(player.avatarId);
+      const nat = getNationalityByCode(player.nationality);
+      const row = document.createElement("div");
+      row.className = "friend-row";
+
+      const info = document.createElement("div");
+      info.className = "friend-info";
+      info.innerHTML = `<span class="avatar-mini">${avatar.svg}</span><span class="player-flag" title="${nat.label}">${nat.svg}</span><span class="friend-name"></span>`;
+      info.querySelector(".friend-name").textContent = player.name || player.code;
+
+      const rowActions = document.createElement("div");
+      rowActions.className = "friend-row-actions";
+
+      const lvl = document.createElement("span");
+      lvl.className = "friend-level";
+      lvl.textContent = `Liv. ${Math.max(1, Number(player.level) || 1)}`;
+
+      const addPlayerBtn = document.createElement("button");
+      addPlayerBtn.type = "button";
+      addPlayerBtn.className = "friend-btn-sm friend-btn-accept";
+
+      if (friendCodeSet.has(player.code)) {
+        addPlayerBtn.textContent = "Amico ✓";
+        addPlayerBtn.disabled = true;
+      } else if (sentCodeSet.has(player.code)) {
+        addPlayerBtn.textContent = "Inviata";
+        addPlayerBtn.disabled = true;
+      } else {
+        addPlayerBtn.textContent = "Aggiungi";
+        addPlayerBtn.addEventListener("click", async () => {
+          addPlayerBtn.disabled = true;
+          addPlayerBtn.textContent = "...";
+          const res = await sendFriendRequest(playerFriendCode, player.code);
+          feedbackEl.className = res.ok ? "form-success" : "form-error";
+          feedbackEl.textContent = res.message;
+          addPlayerBtn.textContent = res.ok ? "Inviata" : "Aggiungi";
+          if (!res.ok) addPlayerBtn.disabled = false;
+        });
+      }
+
+      rowActions.append(lvl, addPlayerBtn);
+      row.append(info, rowActions);
+      searchList.appendChild(row);
+    }
+  }
+
   function renderLists() {
+    renderSearchResults();
+
     reqList.innerHTML = "";
     if (socialState.incomingRequests.length === 0) {
       reqSection.style.display = "none";
@@ -617,7 +673,7 @@ function openFriendsModal() {
     if (socialState.friends.length === 0) {
       const empty = document.createElement("div");
       empty.className = "friend-empty";
-      empty.textContent = "Nessun amico ancora. Condividi il tuo codice!";
+      empty.textContent = "Nessun amico ancora. Cerca un giocatore per nome!";
       friendsList.appendChild(empty);
     } else {
       for (const friend of socialState.friends) {
@@ -652,22 +708,21 @@ function openFriendsModal() {
     }
   }
 
-  async function handleSend() {
-    const val = codeInput.value.trim();
+  async function handleSearch() {
+    const val = searchInput.value.trim();
     if (!val) return;
-    addBtn.disabled = true;
+    searchBtn.disabled = true;
     feedbackEl.className = "form-error";
-    feedbackEl.textContent = "Invio in corso...";
-    const res = await sendFriendRequest(playerFriendCode, val);
-    addBtn.disabled = false;
-    feedbackEl.className = res.ok ? "form-success" : "form-error";
-    feedbackEl.textContent = res.message;
-    if (res.ok) codeInput.value = "";
+    feedbackEl.textContent = "";
+    lastSearchResults = await searchPlayersByName(playerFriendCode, val);
+    hasSearched = true;
+    searchBtn.disabled = false;
+    renderSearchResults();
   }
 
-  addBtn.addEventListener("click", handleSend);
-  codeInput.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") handleSend();
+  searchBtn.addEventListener("click", handleSearch);
+  searchInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") handleSearch();
   });
 
   backdrop.addEventListener("click", (e) => {
@@ -675,10 +730,12 @@ function openFriendsModal() {
   });
 
   refreshFriendsModalFn = renderLists;
-  card.append(title, codeBox, addRow, feedbackEl, reqSection, friendsSection, actions);
+  card.append(title, searchRow, feedbackEl, searchSection, reqSection, friendsSection, actions);
   backdrop.appendChild(card);
   modalRootEl.appendChild(backdrop);
   renderLists();
+
+  requestAnimationFrame(() => searchInput.focus());
 }
 
 function getLocalDateKey(offsetDays = 0) {

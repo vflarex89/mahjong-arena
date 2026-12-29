@@ -1,11 +1,16 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
 import {
   getFirestore,
+  collection,
   doc,
   getDoc,
+  getDocs,
   setDoc,
   updateDoc,
   onSnapshot,
+  query,
+  where,
+  limit,
   arrayUnion,
   arrayRemove,
   serverTimestamp
@@ -36,9 +41,6 @@ export function normalizeFriendCode(raw) {
   if (cleaned.startsWith("MA") && cleaned.length === 6) {
     return `MA-${cleaned.slice(2)}`;
   }
-  if (cleaned.length === 4) {
-    return `MA-${cleaned}`;
-  }
   return String(raw || "").trim().toUpperCase();
 }
 
@@ -68,6 +70,7 @@ export async function syncPlayerProfileToCloud({ code, name, avatarId, nationali
       {
         code,
         name,
+        nameLower: String(name).trim().toLowerCase(),
         avatarId: avatarId || "dragon",
         nationality: nationality || "WORLD",
         level: Math.max(1, Number(level) || 1),
@@ -78,11 +81,48 @@ export async function syncPlayerProfileToCloud({ code, name, avatarId, nationali
   } catch {}
 }
 
+export async function searchPlayersByName(myCode, rawQuery) {
+  if (!db) return [];
+  const text = String(rawQuery || "").trim();
+  if (!text) return [];
+
+  const maybeCode = normalizeFriendCode(text);
+  if (/^MA-[A-Z0-9]{4}$/.test(maybeCode)) {
+    if (maybeCode === myCode) return [];
+    try {
+      const snap = await getDoc(doc(db, "players", maybeCode));
+      return snap.exists() ? [{ code: maybeCode, ...snap.data() }] : [];
+    } catch {
+      return [];
+    }
+  }
+
+  const qLower = text.toLowerCase();
+  try {
+    const q = query(
+      collection(db, "players"),
+      where("nameLower", ">=", qLower),
+      where("nameLower", "<=", `${qLower}\uf8ff`),
+      limit(12)
+    );
+    const snap = await getDocs(q);
+    const results = [];
+    snap.forEach((docSnap) => {
+      if (docSnap.id !== myCode) {
+        results.push({ code: docSnap.id, ...docSnap.data() });
+      }
+    });
+    return results;
+  } catch {
+    return [];
+  }
+}
+
 export async function sendFriendRequest(myCode, rawTargetCode) {
   if (!db) return { ok: false, message: "Connessione al server non disponibile." };
   const targetCode = normalizeFriendCode(rawTargetCode);
   if (!/^MA-[A-Z0-9]{4}$/.test(targetCode)) {
-    return { ok: false, message: "Codice non valido (esempio: MA-4K9P)." };
+    return { ok: false, message: "Giocatore non valido." };
   }
   if (targetCode === myCode) {
     return { ok: false, message: "Non puoi aggiungere te stesso." };
@@ -94,7 +134,7 @@ export async function sendFriendRequest(myCode, rawTargetCode) {
     const [mySnap, targetSnap] = await Promise.all([getDoc(myRef), getDoc(targetRef)]);
 
     if (!targetSnap.exists()) {
-      return { ok: false, message: "Nessun giocatore trovato con questo codice." };
+      return { ok: false, message: "Giocatore non trovato." };
     }
 
     const myData = mySnap.exists() ? mySnap.data() : {};
@@ -204,12 +244,13 @@ export function subscribeToSocial(myCode, onUpdate) {
     myRef,
     async (snap) => {
       if (!snap.exists()) {
-        onUpdate({ friends: [], incomingRequests: [] });
+        onUpdate({ friends: [], incomingRequests: [], sentRequests: [] });
         return;
       }
       const data = snap.data();
       const friendCodes = Array.isArray(data.friends) ? data.friends : [];
       const incomingCodes = Array.isArray(data.incomingRequests) ? data.incomingRequests : [];
+      const sentRequests = Array.isArray(data.sentRequests) ? data.sentRequests : [];
 
       const [friends, incomingRequests] = await Promise.all([
         fetchPlayersByCodes(friendCodes),
@@ -217,7 +258,7 @@ export function subscribeToSocial(myCode, onUpdate) {
       ]);
 
       friends.sort((a, b) => (Number(b.level) || 1) - (Number(a.level) || 1));
-      onUpdate({ friends, incomingRequests });
+      onUpdate({ friends, incomingRequests, sentRequests });
     },
     () => {}
   );
