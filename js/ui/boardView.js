@@ -40,14 +40,14 @@ function spawnMiniSparks(cx, cy, color) {
     const spark = document.createElement("div");
     spark.className = "match-spark";
     const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
-    const dist = 28 + Math.random() * 26;
+    const dist = 32 + Math.random() * 28;
     spark.style.left = `${cx}px`;
     spark.style.top = `${cy}px`;
     spark.style.setProperty("--spark-color", color);
     spark.style.setProperty("--spark-dx", `${Math.round(Math.cos(angle) * dist)}px`);
     spark.style.setProperty("--spark-dy", `${Math.round(Math.sin(angle) * dist)}px`);
     document.body.appendChild(spark);
-    setTimeout(() => spark.remove(), 360);
+    setTimeout(() => spark.remove(), 440);
   }
 }
 
@@ -68,7 +68,7 @@ export function spawnMagnetEffect(boardEl, trayEl, magnetIds = []) {
     ring.style.width = `${Math.round(r.width + 8)}px`;
     ring.style.height = `${Math.round(r.height + 8)}px`;
     document.body.appendChild(ring);
-    setTimeout(() => ring.remove(), 360);
+    setTimeout(() => ring.remove(), 380);
   }
 }
 
@@ -119,7 +119,7 @@ export function spawnRewardFlyby(power) {
   wrap.appendChild(coin);
 
   document.body.appendChild(wrap);
-  setTimeout(() => wrap.remove(), 800);
+  setTimeout(() => wrap.remove(), 820);
 }
 
 export function spawnMatchCallout(anchorEl, label) {
@@ -150,7 +150,7 @@ export function spawnMatchCallout(anchorEl, label) {
   activeCalloutTimer = setTimeout(() => {
     el.remove();
     if (activeCalloutEl === el) activeCalloutEl = null;
-  }, 580);
+  }, 740);
 }
 
 function ensureStage(boardEl) {
@@ -194,13 +194,13 @@ export function refitBoard(boardEl) {
 export function spawnShuffleTrails() {}
 
 export function applyProgressiveShuffleWave(boardEl, reverse = false) {
-  const tiles = Array.from(boardEl.querySelectorAll(".tile"));
-  if (tiles.length === 0) return 280;
+  const tiles = Array.from(boardEl.querySelectorAll(".tile:not(.gone)"));
+  if (tiles.length === 0) return 300;
 
   const rects = tiles.map((el) => ({ el, left: parseFloat(el.style.left) || 0 }));
   const minLeft = Math.min(...rects.map((r) => r.left));
   const spanLeft = Math.max(1, Math.max(...rects.map((r) => r.left)) - minLeft);
-  const sweepSpanMs = 140;
+  const sweepSpanMs = 150;
 
   for (const { el, left } of rects) {
     const norm = (left - minLeft) / spanLeft;
@@ -211,7 +211,7 @@ export function applyProgressiveShuffleWave(boardEl, reverse = false) {
   boardEl.classList.remove("shuffling");
   void boardEl.offsetWidth;
   boardEl.classList.add("shuffling");
-  return sweepSpanMs + 280;
+  return sweepSpanMs + 300;
 }
 
 export function renderTray(trayEl, state, hintIds = []) {
@@ -227,7 +227,10 @@ export function renderTray(trayEl, state, hintIds = []) {
     if (tile) {
       nextIds.add(tile.id);
       slot.classList.add("filled");
-      if (!prevTrayIds.has(tile.id)) {
+      const isMatching = state.matchingIds.includes(tile.id);
+      if (isMatching) {
+        slot.classList.add("matching");
+      } else if (!prevTrayIds.has(tile.id)) {
         slot.classList.add("tray-enter");
       }
       if (tile.isBonus) {
@@ -235,7 +238,6 @@ export function renderTray(trayEl, state, hintIds = []) {
         slot.dataset.bonus = "wand";
       }
       if (hintIds.includes(tile.id)) slot.classList.add("hint");
-      if (state.matchingIds.includes(tile.id)) slot.classList.add("matching");
       slot.appendChild(createTileArt(tile.symbol, styleIdx, tile.isBonus, state.level));
     }
 
@@ -338,12 +340,13 @@ export function renderBoard(boardEl, state, hintIds, onTileSelect) {
     if (!el) continue;
 
     if (tile.state !== "board") {
-      el.style.display = "none";
+      el.classList.add("gone");
       el.classList.remove("hint", "selected");
+      el.disabled = true;
       continue;
     }
 
-    el.style.display = "";
+    el.classList.remove("gone");
     const free = isTileFree(tile, active);
     el.classList.toggle("locked", !free);
     el.classList.toggle("selected", free && tile.id === state.selectedId);

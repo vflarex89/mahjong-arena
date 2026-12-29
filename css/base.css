@@ -415,6 +415,19 @@ svg {
   display: inline-flex;
 }
 
+.help-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 999px;
+  font-size: 0.88rem;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+}
+
 input[type="number"],
 .username-input {
   padding: 4px 8px;
@@ -427,6 +440,15 @@ input[type="number"],
 
 input[type="number"] {
   width: 60px;
+}
+
+.username-input {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 0.95rem;
+  text-align: center;
+  outline: none;
 }
 
 button {
@@ -542,6 +564,7 @@ button:disabled {
   bottom: 0;
   height: 0%;
   background: linear-gradient(180deg, #ffe58f 0%, #22d37b 52%, #0ea5e9 100%);
+  transition: height 0.25s ease, width 0.25s ease;
 }
 
 .score-tube-ticks {
@@ -563,6 +586,11 @@ button:disabled {
   font-size: 0.92rem;
   font-weight: 900;
   color: var(--accent);
+  transition: transform 0.14s ease;
+}
+
+.score-tube-number.bump {
+  transform: scale(1.18);
 }
 
 .modal-backdrop {
@@ -572,23 +600,128 @@ button:disabled {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 14px;
+  padding: 16px;
   background: rgba(3, 10, 8, 0.82);
+  backdrop-filter: blur(4px);
+  animation: modal-fade-in 0.2s ease-out both;
+}
+
+@keyframes modal-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 .modal-card {
-  width: min(460px, 100%);
-  max-height: 90dvh;
+  width: min(380px, calc(100vw - 28px));
+  max-height: 86dvh;
   overflow-y: auto;
-  padding: 20px 18px;
-  border-radius: 18px;
-  background: linear-gradient(180deg, #1a1410 0%, #0d1d17 100%);
-  border: 1.5px solid rgba(244, 201, 93, 0.48);
+  padding: 22px 20px;
+  border-radius: 20px;
+  background: linear-gradient(180deg, #1b1510 0%, #0d1f18 100%);
+  border: 1.5px solid rgba(244, 201, 93, 0.55);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.72);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   text-align: center;
+  animation: modal-card-pop 0.22s cubic-bezier(0.22, 1.2, 0.36, 1) both;
+}
+
+@keyframes modal-card-pop {
+  from { opacity: 0; transform: scale(0.92) translateY(10px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.modal-card.victory {
+  border-color: rgba(244, 201, 93, 0.8);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75), 0 0 36px rgba(244, 201, 93, 0.22);
+}
+
+.modal-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(244, 201, 93, 0.16);
+  border: 1px solid rgba(244, 201, 93, 0.45);
+  color: var(--accent);
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.modal-logo {
+  width: 68px;
+  height: 68px;
+  object-fit: cover;
+  border-radius: 16px;
+  border: 1.5px solid rgba(244, 201, 93, 0.45);
+}
+
+.modal-title {
+  font-size: 1.32rem;
+  font-weight: 900;
+  color: var(--accent);
+  line-height: 1.2;
+}
+
+.modal-message {
+  font-size: 0.92rem;
+  color: rgba(245, 243, 236, 0.92);
+  line-height: 1.4;
+}
+
+.modal-score {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.34);
+  border: 1px solid rgba(244, 201, 93, 0.28);
+}
+
+.modal-score span {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: rgba(245, 243, 236, 0.75);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.modal-score strong {
+  font-size: 1.55rem;
+  font-weight: 900;
+  color: var(--accent);
+}
+
+.modal-actions {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.modal-actions button {
+  min-width: 120px;
+  padding: 10px 18px;
+  border-radius: 12px;
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+
+.modal-actions button.primary {
+  flex: 1 1 160px;
+  background: linear-gradient(180deg, #ffe082 0%, #d99b1e 100%);
+  color: #0b1e18;
+  border: 1.5px solid #fff3c4;
 }
 
 .avatar-grid {
@@ -605,6 +738,11 @@ button:disabled {
   flex-direction: column;
   align-items: center;
   gap: 4px;
+}
+
+.avatar-option.selected {
+  border-color: var(--accent);
+  background: rgba(244, 201, 93, 0.22);
 }
 
 .avatar-option-pic {

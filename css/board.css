@@ -42,13 +42,13 @@
 }
 
 .tray-slot.tray-enter {
-  animation: tray-pop-in 0.16s cubic-bezier(0.22, 1.28, 0.36, 1) both;
+  animation: tray-pop-in 0.22s cubic-bezier(0.22, 1.28, 0.36, 1) both;
 }
 
 @keyframes tray-pop-in {
   0% {
-    opacity: 0.4;
-    transform: translate3d(0, 18px, 0) scale(0.76);
+    opacity: 0;
+    transform: translate3d(0, 22px, 0) scale(0.72);
   }
   100% {
     opacity: 1;
@@ -64,18 +64,22 @@
 
 .tray-slot.matching {
   outline: 3px solid var(--accent);
-  box-shadow: 0 0 18px rgba(244, 201, 93, 0.85);
-  animation: tray-match-out 0.15s ease-in forwards;
+  box-shadow: 0 0 20px rgba(244, 201, 93, 0.9);
+  animation: tray-match-out 0.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 @keyframes tray-match-out {
   0% {
     opacity: 1;
-    transform: scale(1.06);
+    transform: scale(1);
+  }
+  35% {
+    opacity: 1;
+    transform: scale(1.12);
   }
   100% {
     opacity: 0;
-    transform: scale(0.45) translate3d(0, -14px, 0);
+    transform: translate3d(0, -16px, 0) scale(0.45);
   }
 }
 
@@ -133,14 +137,21 @@
     -2px 3px 0 #cfc19b,
     -4px 6px 0 #1b694b,
     -6px 10px 12px rgba(0, 0, 0, 0.42);
-  transition: transform 0.1s cubic-bezier(0.22, 1, 0.36, 1), filter 0.12s ease;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease, filter 0.14s ease;
+  will-change: transform, opacity;
 }
 
-.tile:hover:not(:disabled) {
+.tile.gone {
+  opacity: 0;
+  transform: translate3d(0, -14px, 0) scale(0.75);
+  pointer-events: none !important;
+}
+
+.tile:hover:not(:disabled):not(.gone) {
   transform: translate3d(0, -4px, 0) scale(1.03);
 }
 
-.tile:active:not(:disabled) {
+.tile:active:not(:disabled):not(.gone) {
   transform: scale(0.93);
 }
 
@@ -183,47 +194,47 @@
   border: 1.5px solid rgba(255, 255, 255, 0.85);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
   white-space: nowrap;
-  animation: callout-pop 0.56s cubic-bezier(0.22, 1.2, 0.36, 1) forwards;
+  animation: callout-pop 0.72s cubic-bezier(0.22, 1.18, 0.36, 1) forwards;
 }
 
 @keyframes callout-pop {
   0% {
     opacity: 0;
-    transform: translate(-50%, -25%) scale(0.72);
+    transform: translate(-50%, -20%) scale(0.72);
   }
-  22% {
+  20% {
     opacity: 1;
-    transform: translate(-50%, -52%) scale(1.08);
+    transform: translate(-50%, -52%) scale(1.06);
   }
-  78% {
+  80% {
     opacity: 1;
-    transform: translate(-50%, -70%) scale(1);
+    transform: translate(-50%, -72%) scale(1);
   }
   100% {
     opacity: 0;
-    transform: translate(-50%, -100%) scale(0.92);
+    transform: translate(-50%, -105%) scale(0.92);
   }
 }
 
 .match-spark {
   position: fixed;
-  width: 8px;
-  height: 8px;
+  width: 9px;
+  height: 9px;
   border-radius: 999px;
   pointer-events: none;
   z-index: 9590;
   background: var(--spark-color, #ffe28a);
-  animation: spark-pop 0.34s ease-out forwards;
+  animation: spark-pop 0.42s ease-out forwards;
 }
 
 @keyframes spark-pop {
   0% {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translate3d(0, 0, 0) scale(1.1);
   }
   100% {
     opacity: 0;
-    transform: translate3d(var(--spark-dx, 32px), var(--spark-dy, -24px), 0) scale(0.2);
+    transform: translate3d(var(--spark-dx, 36px), var(--spark-dy, -28px), 0) scale(0.15);
   }
 }
 
@@ -234,12 +245,12 @@
   z-index: 9620;
   border: 3px solid #ffe58f;
   transform: translate(-50%, -50%) scale(0.8);
-  animation: wand-hit-burst 0.32s ease-out forwards;
+  animation: wand-hit-burst 0.36s ease-out forwards;
 }
 
 @keyframes wand-hit-burst {
   0% { opacity: 0.95; transform: translate(-50%, -50%) scale(0.8); }
-  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.35); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.38); }
 }
 
 .hint-ring {
@@ -260,7 +271,7 @@
   transform: translate(-50%, -50%);
   pointer-events: none;
   z-index: 9700;
-  animation: reward-pop 0.75s ease-out forwards;
+  animation: reward-pop 0.78s ease-out forwards;
 }
 
 .reward-coin {
@@ -293,13 +304,8 @@
   100% { opacity: 0; transform: translate(-50%, -75%) scale(0.85); }
 }
 
-.trail-ribbon,
-.match-wave {
-  display: none !important;
-}
-
-.board.shuffling .tile {
-  animation: tile-shuffle-pop 0.26s cubic-bezier(0.22, 1.2, 0.36, 1) var(--shuffle-delay, 0ms) both;
+.board.shuffling .tile:not(.gone) {
+  animation: tile-shuffle-pop 0.28s cubic-bezier(0.22, 1.2, 0.36, 1) var(--shuffle-delay, 0ms) both;
 }
 
 @keyframes tile-shuffle-pop {
