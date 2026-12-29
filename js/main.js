@@ -1585,6 +1585,197 @@ function loadLevel(level, forceNewSeed = false) {
   syncUI("ok");
 }
 
+function initPwaInstall() {
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    });
+  }
+
+  const INSTALL_SEEN_KEY = "mahjong_arena_install_prompt_seen";
+  const bannerEl = document.getElementById("pwa-install-banner");
+  const descEl = document.getElementById("pwa-install-desc");
+  const installBtn = document.getElementById("btn-pwa-install");
+  const closeBtn = document.getElementById("btn-pwa-close");
+  if (!bannerEl || !installBtn || !closeBtn) return;
+
+  const isStandalone =
+    window.matchMedia("(display-mode: standalone)").matches ||
+    window.navigator.standalone === true;
+
+  let alreadySeen = false;
+  try {
+    alreadySeen = localStorage.getItem(INSTALL_SEEN_KEY) === "1";
+  } catch {}
+
+  if (isStandalone || alreadySeen) return;
+
+  let deferredPrompt = null;
+  const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+
+  function dismissBanner() {
+    bannerEl.hidden = true;
+    try {
+      localStorage.setItem(INSTALL_SEEN_KEY, "1");
+    } catch {}
+  }
+
+  closeBtn.addEventListener("click", dismissBanner);
+
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    bannerEl.hidden = false;
+  });
+
+  installBtn.addEventListener("click", async () => {
+    if (!deferredPrompt) {
+      dismissBanner();
+      return;
+    }
+    deferredPrompt.prompt();
+    try {
+      await deferredPrompt.userChoice;
+    } catch {}
+    deferredPrompt = null;
+    dismissBanner();
+  });
+
+  window.addEventListener("appinstalled", () => {
+    deferredPrompt = null;
+    dismissBanner();
+  });
+
+  if (isIos) {
+    if (descEl) {
+      descEl.textContent = "Tocca Condividi ⎙ e scegli 'Aggiungi alla schermata Home'.";
+    }
+    installBtn.textContent = "Ho capito";
+    setTimeout(() => {
+      if (!isStandalone) bannerEl.hidden = false;
+    }, SPLASH_DURATION_MS + 650);
+  }
+}
+
+function initTileDrag() {
+  if (!boardEl) return;
+
+  let activeTile = null;
+  let pointerId = null;
+  let startX = 0;
+  let startY = 0;
+  let scaleX = 1;
+  let scaleY = 1;
+  let isDragging = false;
+  let holdTimer = null;
+  let suppressClick = false;
+
+  function activateDrag() {
+    if (!activeTile || isDragging) return;
+    isDragging = true;
+    activeTile.classList.remove("tile-snapback");
+    activeTile.classList.add("tile-dragging");
+  }
+
+  function finishDrag(e, canceled = false) {
+    clearTimeout(holdTimer);
+    if (!activeTile || (e && e.pointerId !== pointerId)) return;
+
+    const tile = activeTile;
+    const wasDragging = isDragging;
+    activeTile = null;
+    pointerId = null;
+    isDragging = false;
+
+    if (!wasDragging) return;
+
+    suppressClick = true;
+    setTimeout(() => {
+      suppressClick = false;
+    }, 120);
+
+    tile.classList.remove("tile-dragging");
+
+    let droppedOnTray = false;
+    if (!canceled && e && trayEl) {
+      const r = trayEl.getBoundingClientRect();
+      droppedOnTray =
+        e.clientX >= r.left &&
+        e.clientX <= r.right &&
+        e.clientY >= r.top &&
+        e.clientY <= r.bottom;
+    }
+
+    if (droppedOnTray) {
+      tile.style.translate = "";
+      suppressClick = false;
+      tile.click();
+      return;
+    }
+
+    tile.classList.add("tile-snapback");
+    tile.style.translate = "";
+    setTimeout(() => {
+      tile.classList.remove("tile-snapback");
+    }, 240);
+  }
+
+  boardEl.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || !state || state.isResolvingMatch) return;
+    const tileEl = e.target.closest(".tile");
+    if (
+      !tileEl ||
+      tileEl.disabled ||
+      tileEl.classList.contains("blocked") ||
+      tileEl.classList.contains("disabled")
+    ) {
+      return;
+    }
+
+    const rect = boardEl.getBoundingClientRect();
+    scaleX = boardEl.offsetWidth ? rect.width / boardEl.offsetWidth : 1;
+    scaleY = boardEl.offsetHeight ? rect.height / boardEl.offsetHeight : 1;
+
+    activeTile = tileEl;
+    pointerId = e.pointerId;
+    startX = e.clientX;
+    startY = e.clientY;
+    isDragging = false;
+
+    clearTimeout(holdTimer);
+    holdTimer = setTimeout(activateDrag, 160);
+  });
+
+  window.addEventListener("pointermove", (e) => {
+    if (!activeTile || e.pointerId !== pointerId) return;
+    const rawDx = e.clientX - startX;
+    const rawDy = e.clientY - startY;
+
+    if (!isDragging && Math.hypot(rawDx, rawDy) > 8) {
+      clearTimeout(holdTimer);
+      activateDrag();
+    }
+
+    if (isDragging) {
+      activeTile.style.translate = `${rawDx / scaleX}px ${rawDy / scaleY}px`;
+    }
+  });
+
+  window.addEventListener("pointerup", (e) => finishDrag(e, false));
+  window.addEventListener("pointercancel", (e) => finishDrag(e, true));
+
+  boardEl.addEventListener(
+    "click",
+    (e) => {
+      if (suppressClick) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    },
+    true
+  );
+}
+
 window.addEventListener("resize", () => {
   clearHintRings();
   if (state) refitBoard(boardEl);
@@ -1630,6 +1821,8 @@ btnHintEl.addEventListener("click", () => {
   }
 });
 
+initPwaInstall();
+initTileDrag();
 initProgressTicks();
 initHomeScreen();
 runSplashScreen();

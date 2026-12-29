@@ -1,0 +1,25 @@
+﻿{
+  "name": "Mahjong Arena",
+  "short_name": "Mahjong Arena",
+  "description": "Gioco Mahjong con livelli progressivi e amici in tempo reale.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#051811",
+  "theme_color": "#0d3627",
+  "icons": [
+    {
+      "src": "./assets/logo-mahjong-arena.jpg",
+      "sizes": "192x192",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./assets/logo-mahjong-arena.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    }
+  ]
+}
