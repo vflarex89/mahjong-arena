@@ -43,7 +43,7 @@ import {
 } from "./ui/boardView.js";
 import { showModal, hideModal } from "./ui/modals.js";
 
-const MATCH_FADE_MS = 90;
+const MATCH_FADE_MS = 340;
 const COMBO_WINDOW_MS = 3200;
 const TABLE_THEME_COUNT = 6;
 const PROGRESS_TICKS = [0, 25, 50, 75, 100];
@@ -1328,27 +1328,44 @@ function closeTour(markDone = true) {
 
 function positionTourTarget(target) {
   if (!tourState || !target) return;
-  const pad = 8;
+  const pad = 6;
   const rect = target.getBoundingClientRect();
-  const top = Math.max(6, rect.top - pad);
-  const left = Math.max(6, rect.left - pad);
-  const width = Math.min(window.innerWidth - 12, rect.width + pad * 2);
-  const height = Math.min(window.innerHeight - 12, rect.height + pad * 2);
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
 
-  tourState.spotlight.style.top = `${top}px`;
-  tourState.spotlight.style.left = `${left}px`;
-  tourState.spotlight.style.width = `${width}px`;
-  tourState.spotlight.style.height = `${height}px`;
+  const top = Math.max(4, Math.min(vh - 20, rect.top - pad));
+  const left = Math.max(4, Math.min(vw - 20, rect.left - pad));
+  const width = Math.max(24, Math.min(vw - left - 4, rect.width + pad * 2));
+  const height = Math.max(24, Math.min(vh - top - 4, rect.height + pad * 2));
+
+  tourState.spotlight.style.top = `${Math.round(top)}px`;
+  tourState.spotlight.style.left = `${Math.round(left)}px`;
+  tourState.spotlight.style.width = `${Math.round(width)}px`;
+  tourState.spotlight.style.height = `${Math.round(height)}px`;
 
   const cardRect = tourState.card.getBoundingClientRect();
-  const spaceBelow = window.innerHeight - (top + height);
-  let cardTop = spaceBelow >= cardRect.height + 20 ? top + height + 14 : Math.max(16, top - cardRect.height - 14);
-  let cardLeft = left + width / 2 - cardRect.width / 2;
-  cardLeft = Math.max(16, Math.min(window.innerWidth - cardRect.width - 16, cardLeft));
-  cardTop = Math.max(16, Math.min(window.innerHeight - cardRect.height - 16, cardTop));
+  const cardH = cardRect.height || 140;
+  const cardW = cardRect.width || Math.min(340, vw - 20);
+  const spaceAbove = top - 10;
+  const spaceBelow = vh - (top + height) - 10;
 
-  tourState.card.style.top = `${cardTop}px`;
-  tourState.card.style.left = `${cardLeft}px`;
+  let cardTop;
+  if (spaceBelow >= cardH + 10) {
+    cardTop = top + height + 10;
+  } else if (spaceAbove >= cardH + 10) {
+    cardTop = top - cardH - 10;
+  } else if (spaceBelow >= spaceAbove) {
+    cardTop = Math.max(10, vh - cardH - 12);
+  } else {
+    cardTop = 10;
+  }
+
+  let cardLeft = left + width / 2 - cardW / 2;
+  cardLeft = Math.max(10, Math.min(vw - cardW - 10, cardLeft));
+  cardTop = Math.max(10, Math.min(vh - cardH - 10, cardTop));
+
+  tourState.card.style.top = `${Math.round(cardTop)}px`;
+  tourState.card.style.left = `${Math.round(cardLeft)}px`;
 }
 
 function startTour(force = false) {

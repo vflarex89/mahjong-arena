@@ -34,20 +34,20 @@ const PRAISE_PALETTES = [
   { bgA: "#b8f2e6", bgB: "#2ec4b6", text: "#071f1c" }
 ];
 
-function spawnMiniSparks(cx, cy, color) {
-  const count = 6;
+function spawnMiniSparks(cx, cy, colorA, colorB) {
+  const count = 8;
   for (let i = 0; i < count; i++) {
     const spark = document.createElement("div");
     spark.className = "match-spark";
-    const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
-    const dist = 32 + Math.random() * 28;
+    const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.35;
+    const dist = 42 + Math.random() * 36;
     spark.style.left = `${cx}px`;
     spark.style.top = `${cy}px`;
-    spark.style.setProperty("--spark-color", color);
+    spark.style.setProperty("--spark-color", i % 2 === 0 ? colorA : colorB);
     spark.style.setProperty("--spark-dx", `${Math.round(Math.cos(angle) * dist)}px`);
     spark.style.setProperty("--spark-dy", `${Math.round(Math.sin(angle) * dist)}px`);
     document.body.appendChild(spark);
-    setTimeout(() => spark.remove(), 440);
+    setTimeout(() => spark.remove(), 500);
   }
 }
 
@@ -132,9 +132,10 @@ export function spawnMatchCallout(anchorEl, label) {
   const rect = anchorEl.getBoundingClientRect();
   const pal = PRAISE_PALETTES[Math.floor(Math.random() * PRAISE_PALETTES.length)];
   const cx = Math.round(window.innerWidth * 0.5);
-  const cy = Math.round(Math.min(window.innerHeight * 0.4, Math.max(100, rect.bottom + 24)));
+  const sparkY = Math.round(rect.top + rect.height * 0.5);
+  const cy = Math.round(Math.min(window.innerHeight * 0.4, Math.max(104, rect.bottom + 26)));
 
-  spawnMiniSparks(cx, cy, pal.bgA);
+  spawnMiniSparks(cx, sparkY, pal.bgA, pal.bgB);
 
   const el = document.createElement("div");
   el.className = "match-callout";
@@ -150,7 +151,7 @@ export function spawnMatchCallout(anchorEl, label) {
   activeCalloutTimer = setTimeout(() => {
     el.remove();
     if (activeCalloutEl === el) activeCalloutEl = null;
-  }, 740);
+  }, 880);
 }
 
 function ensureStage(boardEl) {
