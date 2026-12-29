@@ -36,6 +36,7 @@ const MATCH_FADE_MS = 260;
 const COMBO_WINDOW_MS = 3200;
 const TABLE_THEME_COUNT = 6;
 const PROGRESS_TICKS = [0, 25, 50, 75, 100];
+const SPLASH_DURATION_MS = 1200;
 const PRAISE_WORDS = [
   "Grande!",
   "Perfetto!",
@@ -55,6 +56,9 @@ const POWER_LABELS = {
   resume: "Riprendi"
 };
 
+const splashEl = document.getElementById("splash-screen");
+const splashFillEl = document.getElementById("splash-fill");
+const splashPctEl = document.getElementById("splash-pct");
 const trayEl = document.getElementById("selection-tray");
 const boardEl = document.getElementById("board");
 const modalRootEl = document.getElementById("modal-root");
@@ -87,6 +91,31 @@ let levelScore = 0;
 let tickEls = [];
 
 let charges = getSavedCharges();
+
+function runSplashScreen() {
+  if (!splashEl || !splashFillEl || !splashPctEl) return;
+  const start = performance.now();
+
+  function step(now) {
+    const t = Math.min(1, (now - start) / SPLASH_DURATION_MS);
+    const eased = 1 - Math.pow(1 - t, 3);
+    const pct = Math.round(eased * 100);
+
+    splashFillEl.style.width = `${pct}%`;
+    splashPctEl.textContent = `${pct}%`;
+
+    if (t < 1) {
+      requestAnimationFrame(step);
+    } else {
+      setTimeout(() => {
+        splashEl.classList.add("hidden");
+        setTimeout(() => splashEl.remove(), 450);
+      }, 160);
+    }
+  }
+
+  requestAnimationFrame(step);
+}
 
 function initProgressTicks() {
   const tubeEl = progressFillEl?.closest(".score-tube");
@@ -411,3 +440,4 @@ btnHintEl.addEventListener("click", () => {
 
 initProgressTicks();
 loadLevel(getLastLevel(), false);
+runSplashScreen();
