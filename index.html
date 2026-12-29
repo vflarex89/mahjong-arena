@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mahjong Arena</title>
+    <link rel="icon" type="image/jpeg" href="./assets/logo-mahjong-arena.jpg" />
+    <link rel="stylesheet" href="./css/base.css" />
+    <link rel="stylesheet" href="./css/board.css" />
+  </head>
+  <body data-table-theme="0">
+    <header class="topbar">
+      <div class="brand">
+        <img
+          src="./assets/logo-mahjong-arena.jpg"
+          alt="Mahjong Arena"
+          class="brand-logo"
+          width="42"
+          height="42"
+        />
+        <span>Mahjong Arena</span>
+      </div>
+
+      <div class="controls">
+        <label for="level-input">Livello</label>
+        <input id="level-input" type="number" min="1" max="1000" value="1" />
+        <button id="btn-go" type="button">Vai</button>
+        <span id="difficulty-badge" class="badge easy">Facile</span>
+      </div>
+
+      <div class="stats">
+        <span>Tessere: <strong id="tiles-left">0</strong></span>
+        <span>Mosse: <strong id="moves-left">0</strong></span>
+        <span>Tempo: <strong id="timer">00:00</strong></span>
+      </div>
+    </header>
+
+    <div class="tray-wrapper">
+      <div id="selection-tray" class="selection-tray" aria-label="Barra di selezione"></div>
+    </div>
+
+    <main class="arena-body">
+      <aside class="score-tube-rail" aria-label="Progressione livello">
+        <div class="score-tube">
+          <div id="progress-fill" class="score-tube-liquid"></div>
+          <div class="score-tube-shine"></div>
+        </div>
+        <div id="score-value" class="score-tube-number">0</div>
+      </aside>
+
+      <div class="board-wrapper">
+        <div id="board" class="board" aria-label="Tavolo Mahjong"></div>
+      </div>
+    </main>
+
+    <footer class="toolbar">
+      <button id="btn-hint" class="icon-btn" type="button" title="Suggerimento" aria-label="Suggerimento">
+        <svg viewBox="0 0 24 24">
+          <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.7 10.7c.7.6 1.2 1.5 1.4 2.3h4.6c.2-.8.7-1.7 1.4-2.3A6 6 0 0 0 12 3Z" />
+        </svg>
+        <span id="badge-hint" class="charge-badge">0</span>
+      </button>
+
+      <button id="btn-undo" class="icon-btn" type="button" title="Annulla" aria-label="Annulla">
+        <svg viewBox="0 0 24 24">
+          <path d="M9 7 4 12l5 5M4 12h11a5 5 0 0 1 0 10h-2" />
+        </svg>
+        <span id="badge-undo" class="charge-badge">0</span>
+      </button>
+
+      <button id="btn-shuffle" class="icon-btn" type="button" title="Mescola" aria-label="Mescola">
+        <svg viewBox="0 0 24 24">
+          <path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
+        </svg>
+        <span id="badge-shuffle" class="charge-badge">0</span>
+      </button>
+    </footer>
+
+    <div id="modal-root"></div>
+
+    <script type="module" src="./js/main.js"></script>
+  </body>
+</html>
