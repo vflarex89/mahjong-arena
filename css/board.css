@@ -18,6 +18,7 @@
   border-radius: 16px;
   background: rgba(10, 18, 15, 0.94);
   border: 1.5px solid rgba(244, 201, 93, 0.5);
+  box-shadow: inset 0 2px 12px rgba(0, 0, 0, 0.65);
 }
 
 .tray-slot {
@@ -31,12 +32,28 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  transition: transform 0.08s ease, opacity 0.08s ease;
+  will-change: transform, opacity;
 }
 
 .tray-slot.filled {
   border: 1px solid rgba(208, 192, 148, 0.95);
   background: #fffdf6;
+  box-shadow: -2px 3px 0 #cfc19b, -4px 6px 0 #1b694b;
+}
+
+.tray-slot.tray-enter {
+  animation: tray-pop-in 0.16s cubic-bezier(0.22, 1.28, 0.36, 1) both;
+}
+
+@keyframes tray-pop-in {
+  0% {
+    opacity: 0.4;
+    transform: translate3d(0, 18px, 0) scale(0.76);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
 }
 
 .tray-slot.bonus,
@@ -47,12 +64,24 @@
 
 .tray-slot.matching {
   outline: 3px solid var(--accent);
-  transform: scale(0.84);
-  opacity: 0.25;
+  box-shadow: 0 0 18px rgba(244, 201, 93, 0.85);
+  animation: tray-match-out 0.15s ease-in forwards;
+}
+
+@keyframes tray-match-out {
+  0% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.45) translate3d(0, -14px, 0);
+  }
 }
 
 .tray-slot.hint {
   outline: 3px solid #00f5d4;
+  animation: hint-pulse 0.7s ease-in-out infinite alternate;
 }
 
 .tray-slot svg,
@@ -104,26 +133,37 @@
     -2px 3px 0 #cfc19b,
     -4px 6px 0 #1b694b,
     -6px 10px 12px rgba(0, 0, 0, 0.42);
-  transition: transform 0.08s ease;
+  transition: transform 0.1s cubic-bezier(0.22, 1, 0.36, 1), filter 0.12s ease;
+}
+
+.tile:hover:not(:disabled) {
+  transform: translate3d(0, -4px, 0) scale(1.03);
 }
 
 .tile:active:not(:disabled) {
-  transform: scale(0.95);
+  transform: scale(0.93);
 }
 
 .tile.locked,
 .tile:disabled {
   cursor: not-allowed;
-  filter: brightness(0.82) saturate(0.75);
+  filter: brightness(0.8) saturate(0.72);
 }
 
 .tile.selected {
   outline: 3px solid var(--accent);
+  transform: translate3d(0, -5px, 0) scale(1.04);
 }
 
 .tile.hint {
   z-index: 9500 !important;
   outline: 4px solid #00f5d4;
+  animation: hint-pulse 0.7s ease-in-out infinite alternate;
+}
+
+@keyframes hint-pulse {
+  0% { transform: scale(1); }
+  100% { transform: scale(1.06); }
 }
 
 .match-callout {
@@ -143,25 +183,47 @@
   border: 1.5px solid rgba(255, 255, 255, 0.85);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
   white-space: nowrap;
-  animation: callout-pop 0.55s ease-out forwards;
+  animation: callout-pop 0.56s cubic-bezier(0.22, 1.2, 0.36, 1) forwards;
 }
 
 @keyframes callout-pop {
   0% {
     opacity: 0;
-    transform: translate(-50%, -30%) scale(0.82);
+    transform: translate(-50%, -25%) scale(0.72);
   }
-  20% {
+  22% {
     opacity: 1;
-    transform: translate(-50%, -50%) scale(1.04);
+    transform: translate(-50%, -52%) scale(1.08);
   }
-  80% {
+  78% {
     opacity: 1;
-    transform: translate(-50%, -68%) scale(1);
+    transform: translate(-50%, -70%) scale(1);
   }
   100% {
     opacity: 0;
-    transform: translate(-50%, -95%) scale(0.95);
+    transform: translate(-50%, -100%) scale(0.92);
+  }
+}
+
+.match-spark {
+  position: fixed;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  pointer-events: none;
+  z-index: 9590;
+  background: var(--spark-color, #ffe28a);
+  animation: spark-pop 0.34s ease-out forwards;
+}
+
+@keyframes spark-pop {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--spark-dx, 32px), var(--spark-dy, -24px), 0) scale(0.2);
   }
 }
 
@@ -232,19 +294,18 @@
 }
 
 .trail-ribbon,
-.match-wave,
-.match-spark {
+.match-wave {
   display: none !important;
 }
 
 .board.shuffling .tile {
-  animation: tile-shuffle-pop 0.24s ease-out both;
+  animation: tile-shuffle-pop 0.26s cubic-bezier(0.22, 1.2, 0.36, 1) var(--shuffle-delay, 0ms) both;
 }
 
 @keyframes tile-shuffle-pop {
-  0% { transform: scale(0.92); }
-  50% { transform: scale(1.04); }
-  100% { transform: scale(1); }
+  0% { transform: scale(0.88) translate3d(0, 6px, 0); }
+  55% { transform: scale(1.05) translate3d(0, -4px, 0); }
+  100% { transform: scale(1) translate3d(0, 0, 0); }
 }
 
 @media (max-width: 720px) {

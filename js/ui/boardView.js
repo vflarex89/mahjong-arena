@@ -15,6 +15,7 @@ let rafFitId = null;
 let hintOverlayTimerId = null;
 let renderedBoardVersion = null;
 let tileNodesById = new Map();
+let prevTrayIds = new Set();
 let activeClickHandler = null;
 let activeCalloutEl = null;
 let activeCalloutTimer = null;
@@ -32,6 +33,23 @@ const PRAISE_PALETTES = [
   { bgA: "#ff99c8", bgB: "#f15bb5", text: "#1f0816" },
   { bgA: "#b8f2e6", bgB: "#2ec4b6", text: "#071f1c" }
 ];
+
+function spawnMiniSparks(cx, cy, color) {
+  const count = 6;
+  for (let i = 0; i < count; i++) {
+    const spark = document.createElement("div");
+    spark.className = "match-spark";
+    const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+    const dist = 28 + Math.random() * 26;
+    spark.style.left = `${cx}px`;
+    spark.style.top = `${cy}px`;
+    spark.style.setProperty("--spark-color", color);
+    spark.style.setProperty("--spark-dx", `${Math.round(Math.cos(angle) * dist)}px`);
+    spark.style.setProperty("--spark-dy", `${Math.round(Math.sin(angle) * dist)}px`);
+    document.body.appendChild(spark);
+    setTimeout(() => spark.remove(), 360);
+  }
+}
 
 export function spawnMagnetEffect(boardEl, trayEl, magnetIds = []) {
   const idSet = new Set(magnetIds);
@@ -116,6 +134,8 @@ export function spawnMatchCallout(anchorEl, label) {
   const cx = Math.round(window.innerWidth * 0.5);
   const cy = Math.round(Math.min(window.innerHeight * 0.4, Math.max(100, rect.bottom + 24)));
 
+  spawnMiniSparks(cx, cy, pal.bgA);
+
   const el = document.createElement("div");
   el.className = "match-callout";
   el.textContent = label;
@@ -173,16 +193,31 @@ export function refitBoard(boardEl) {
 
 export function spawnShuffleTrails() {}
 
-export function applyProgressiveShuffleWave(boardEl) {
+export function applyProgressiveShuffleWave(boardEl, reverse = false) {
+  const tiles = Array.from(boardEl.querySelectorAll(".tile"));
+  if (tiles.length === 0) return 280;
+
+  const rects = tiles.map((el) => ({ el, left: parseFloat(el.style.left) || 0 }));
+  const minLeft = Math.min(...rects.map((r) => r.left));
+  const spanLeft = Math.max(1, Math.max(...rects.map((r) => r.left)) - minLeft);
+  const sweepSpanMs = 140;
+
+  for (const { el, left } of rects) {
+    const norm = (left - minLeft) / spanLeft;
+    const progress = reverse ? 1 - norm : norm;
+    el.style.setProperty("--shuffle-delay", `${Math.round(progress * sweepSpanMs)}ms`);
+  }
+
   boardEl.classList.remove("shuffling");
   void boardEl.offsetWidth;
   boardEl.classList.add("shuffling");
-  return 260;
+  return sweepSpanMs + 280;
 }
 
 export function renderTray(trayEl, state, hintIds = []) {
   const styleIdx = getTileStyleIndex(state.level);
   const frag = document.createDocumentFragment();
+  const nextIds = new Set();
 
   for (let i = 0; i < MAX_TRAY_SLOTS; i++) {
     const slot = document.createElement("div");
@@ -190,7 +225,11 @@ export function renderTray(trayEl, state, hintIds = []) {
     const tile = state.tray[i];
 
     if (tile) {
+      nextIds.add(tile.id);
       slot.classList.add("filled");
+      if (!prevTrayIds.has(tile.id)) {
+        slot.classList.add("tray-enter");
+      }
       if (tile.isBonus) {
         slot.classList.add("bonus");
         slot.dataset.bonus = "wand";
@@ -203,12 +242,14 @@ export function renderTray(trayEl, state, hintIds = []) {
     frag.appendChild(slot);
   }
 
+  prevTrayIds = nextIds;
   trayEl.replaceChildren(frag);
 }
 
 function buildBoardDom(boardEl, state, onTileSelect) {
   boardEl.innerHTML = "";
   tileNodesById = new Map();
+  prevTrayIds = new Set();
   activeClickHandler = onTileSelect;
 
   const styleIdx = getTileStyleIndex(state.level);
