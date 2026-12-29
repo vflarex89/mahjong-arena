@@ -37,6 +37,10 @@ const COMBO_WINDOW_MS = 3200;
 const TABLE_THEME_COUNT = 6;
 const PROGRESS_TICKS = [0, 25, 50, 75, 100];
 const SPLASH_DURATION_MS = 1200;
+const TUTORIAL_STORAGE_KEY = "mahjong_arena_tutorial_done";
+const USERNAME_STORAGE_KEY = "mahjong_arena_username";
+const AVATAR_STORAGE_KEY = "mahjong_arena_avatar";
+const DAILY_REWARD_STORAGE_KEY = "mahjong_arena_daily_reward";
 const PRAISE_WORDS = [
   "Grande!",
   "Perfetto!",
@@ -56,9 +60,105 @@ const POWER_LABELS = {
   resume: "Riprendi"
 };
 
+const ANIMAL_AVATARS = [
+  {
+    id: "dragon",
+    name: "Drago",
+    svg: `<svg viewBox="0 0 64 64" class="avatar-svg"><circle cx="32" cy="32" r="32" fill="#0f3d2e"/><path d="M18 16l7 10M46 16l-7 10" stroke="#f4c95d" stroke-width="4" stroke-linecap="round"/><path d="M16 34c0-10 7-17 16-17s16 7 16 17c0 11-7 18-16 18s-16-7-16-18Z" fill="#22a06b"/><circle cx="25" cy="31" r="3.2" fill="#ffe58f"/><circle cx="39" cy="31" r="3.2" fill="#ffe58f"/><circle cx="25" cy="31" r="1.4" fill="#0b1e18"/><circle cx="39" cy="31" r="1.4" fill="#0b1e18"/><path d="M24 41c4 3 12 3 16 0" fill="none" stroke="#ffe58f" stroke-width="2.6" stroke-linecap="round"/><circle cx="28" cy="37" r="1.4" fill="#0b1e18"/><circle cx="36" cy="37" r="1.4" fill="#0b1e18"/></svg>`
+  },
+  {
+    id: "panda",
+    name: "Panda",
+    svg: `<svg viewBox="0 0 64 64" class="avatar-svg"><circle cx="32" cy="32" r="32" fill="#1e3a5f"/><circle cx="18" cy="20" r="8" fill="#18181b"/><circle cx="46" cy="20" r="8" fill="#18181b"/><circle cx="32" cy="35" r="18" fill="#f8fafc"/><ellipse cx="24" cy="33" rx="5" ry="6.2" transform="rotate(-14 24 33)" fill="#18181b"/><ellipse cx="40" cy="33" rx="5" ry="6.2" transform="rotate(14 40 33)" fill="#18181b"/><circle cx="25" cy="32" r="1.8" fill="#fff"/><circle cx="39" cy="32" r="1.8" fill="#fff"/><ellipse cx="32" cy="40" rx="3.4" ry="2.2" fill="#18181b"/><path d="M28 44c2 2.2 6 2.2 8 0" fill="none" stroke="#18181b" stroke-width="2.2" stroke-linecap="round"/></svg>`
+  },
+  {
+    id: "tiger",
+    name: "Tigre",
+    svg: `<svg viewBox="0 0 64 64" class="avatar-svg"><circle cx="32" cy="32" r="32" fill="#4c1d1d"/><circle cx="18" cy="21" r="7" fill="#f59e0b"/><circle cx="46" cy="21" r="7" fill="#f59e0b"/><circle cx="32" cy="35" r="18" fill="#fb923c"/><path d="M27 19l5 6 5-6M16 32l6 2M48 32l-6 2M17 38l5-1M47 38l-5-1" stroke="#1c1917" stroke-width="2.8" stroke-linecap="round" fill="none"/><ellipse cx="32" cy="42" rx="9" ry="7" fill="#fef3c7"/><circle cx="24" cy="32" r="2.6" fill="#1c1917"/><circle cx="40" cy="32" r="2.6" fill="#1c1917"/><polygon points="29,39 35,39 32,42.5" fill="#dc2626"/></svg>`
+  },
+  {
+    id: "fox",
+    name: "Volpe",
+    svg: `<svg viewBox="0 0 64 64" class="avatar-svg"><circle cx="32" cy="32" r="32" fill="#134e4a"/><polygon points="15,15 27,26 17,33" fill="#ea580c"/><polygon points="49,15 37,26 47,33" fill="#ea580c"/><path d="M16 34c0-10 7-15 16-15s16 5 16 15c0 9-9 17-16 17s-16-8-16-17Z" fill="#f97316"/><path d="M16 35c5 2 10 8 16 16 6-8 11-14 16-16-2 10-9 16-16 16s-14-6-16-16Z" fill="#fff7ed"/><circle cx="24" cy="33" r="2.5" fill="#1c1917"/><circle cx="40" cy="33" r="2.5" fill="#1c1917"/><circle cx="32" cy="43" r="3" fill="#1c1917"/></svg>`
+  },
+  {
+    id: "owl",
+    name: "Gufo",
+    svg: `<svg viewBox="0 0 64 64" class="avatar-svg"><circle cx="32" cy="32" r="32" fill="#312e81"/><path d="M17 18l8 7h14l8-7-2 12c2 12-4 21-13 21s-15-9-13-21l-2-12Z" fill="#92400e"/><circle cx="24" cy="33" r="7.5" fill="#fef3c7"/><circle cx="40" cy="33" r="7.5" fill="#fef3c7"/><circle cx="24" cy="33" r="3.4" fill="#1c1917"/><circle cx="40" cy="33" r="3.4" fill="#1c1917"/><polygon points="29,39 35,39 32,45" fill="#f59e0b"/></svg>`
+  },
+  {
+    id: "wolf",
+    name: "Lupo",
+    svg: `<svg viewBox="0 0 64 64" class="avatar-svg"><circle cx="32" cy="32" r="32" fill="#1e293b"/><polygon points="16,14 27,26 17,33" fill="#64748b"/><polygon points="48,14 37,26 47,33" fill="#64748b"/><circle cx="32" cy="36" r="17" fill="#94a3b8"/><path d="M20 38c3-4 8-5 12-5s9 1 12 5c-2 8-7 14-12 14s-10-6-12-14Z" fill="#f1f5f9"/><circle cx="24" cy="33" r="2.6" fill="#38bdf8"/><circle cx="40" cy="33" r="2.6" fill="#38bdf8"/><polygon points="28.5,41 35.5,41 32,45" fill="#0f172a"/></svg>`
+  },
+  {
+    id: "cat",
+    name: "Gatto",
+    svg: `<svg viewBox="0 0 64 64" class="avatar-svg"><circle cx="32" cy="32" r="32" fill="#4a1d4f"/><polygon points="16,16 27,24 17,32" fill="#f4c95d"/><polygon points="48,16 37,24 47,32" fill="#f4c95d"/><circle cx="32" cy="36" r="17" fill="#fde68a"/><circle cx="24" cy="34" r="2.8" fill="#1c1917"/><circle cx="40" cy="34" r="2.8" fill="#1c1917"/><polygon points="29.5,39 34.5,39 32,42" fill="#f43f5e"/><path d="M28 44c2 1.8 6 1.8 8 0M13 38h7M44 38h7M14 42h6M44 42h6" stroke="#78350f" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>`
+  },
+  {
+    id: "koala",
+    name: "Koala",
+    svg: `<svg viewBox="0 0 64 64" class="avatar-svg"><circle cx="32" cy="32" r="32" fill="#14532d"/><circle cx="15" cy="29" r="9.5" fill="#9ca3af"/><circle cx="49" cy="29" r="9.5" fill="#9ca3af"/><circle cx="15" cy="29" r="5" fill="#e5e7eb"/><circle cx="49" cy="29" r="5" fill="#e5e7eb"/><circle cx="32" cy="36" r="16.5" fill="#cbd5e1"/><circle cx="24" cy="33" r="2.5" fill="#111827"/><circle cx="40" cy="33" r="2.5" fill="#111827"/><ellipse cx="32" cy="39" rx="4.2" ry="6" fill="#1f2937"/></svg>`
+  }
+];
+
+const DAILY_REWARDS = [
+  { day: 1, icon: "💡", label: "+1 Suggerimento", rewards: { hint: 1 }, flyby: "hint" },
+  { day: 2, icon: "↩️", label: "+1 Annulla", rewards: { undo: 1 }, flyby: "undo" },
+  { day: 3, icon: "🔀", label: "+1 Mescola", rewards: { shuffle: 1 }, flyby: "shuffle" },
+  { day: 4, icon: "💡", label: "+2 Suggerimento", rewards: { hint: 2 }, flyby: "hint" },
+  { day: 5, icon: "↩️", label: "+2 Annulla", rewards: { undo: 2 }, flyby: "undo" },
+  { day: 6, icon: "🔀", label: "+2 Mescola", rewards: { shuffle: 2 }, flyby: "shuffle" },
+  {
+    day: 7,
+    icon: "🏆",
+    label: "GRAN PREMIO · +3 a tutti gli aiuti!",
+    rewards: { hint: 3, undo: 3, shuffle: 3 },
+    flyby: "shuffle",
+    grand: true
+  }
+];
+
+const TOUR_STEPS = [
+  {
+    interactive: true,
+    tileIndex: 0,
+    selector: "#board",
+    title: "Scegli le tessere libere",
+    text: "Tocca le tessere scoperte con almeno un lato libero (sinistra o destra) per spostarle nella barra. Prova subito: clicca la tessera illuminata!"
+  },
+  {
+    interactive: true,
+    tileIndex: 1,
+    selector: "#selection-tray",
+    title: "Barra di selezione (4 slot)",
+    text: "Abbina 2 tessere uguali per eliminarle. Attenzione: se riempi tutti e 4 gli slot senza coppie, perdi il livello! Ora clicca la tessera gemella illuminata per chiudere la coppia."
+  },
+  {
+    selector: ".score-tube-rail",
+    title: "Progressione, Combo e ★MAGIA",
+    text: "Abbina coppie in sequenza rapida per aumentare la Combo. Le tessere dorate ★MAGIA attivano la Calamita ed eliminano coppie extra!"
+  },
+  {
+    selector: ".toolbar",
+    title: "Potenziamenti",
+    text: "💡 Suggerimento: evidenzia subito una coppia libera abbinabile.\n↩️ Annulla: riporta sul tavolo l'ultima tessera messa nella barra.\n🔀 Mescola: rimescola le tessere rimaste sul tavolo.\n\nSuperando un livello ricevi sempre +1 ricarica!"
+  }
+];
+
 const splashEl = document.getElementById("splash-screen");
 const splashFillEl = document.getElementById("splash-fill");
 const splashPctEl = document.getElementById("splash-pct");
+const homeScreenEl = document.getElementById("home-screen");
+const homeLevelInfoEl = document.getElementById("home-level-info");
+const homePlayerPreviewEl = document.getElementById("home-player-preview");
+const homeProfileIconEl = document.getElementById("home-profile-icon");
+const homeProfileDotEl = document.getElementById("home-profile-dot");
+const homeDailyDotEl = document.getElementById("home-daily-dot");
+const btnHomeProfileEl = document.getElementById("btn-home-profile");
+const btnHomePlayEl = document.getElementById("btn-home-play");
+const btnHomeDailyEl = document.getElementById("btn-home-daily");
 const trayEl = document.getElementById("selection-tray");
 const boardEl = document.getElementById("board");
 const modalRootEl = document.getElementById("modal-root");
@@ -72,6 +172,8 @@ const badgeShuffleEl = document.getElementById("badge-shuffle");
 const btnHintEl = document.getElementById("btn-hint");
 const btnUndoEl = document.getElementById("btn-undo");
 const btnShuffleEl = document.getElementById("btn-shuffle");
+const btnHelpEl = document.getElementById("btn-help");
+const playerNameBtnEl = document.getElementById("player-name-btn");
 const tilesLeftEl = document.getElementById("tiles-left");
 const movesLeftEl = document.getElementById("moves-left");
 const timerEl = document.getElementById("timer");
@@ -89,11 +191,584 @@ let lastMatchAt = 0;
 let comboStreak = 0;
 let levelScore = 0;
 let tickEls = [];
+let tourState = null;
 
 let charges = getSavedCharges();
+let playerName = getSavedUsername();
+let playerAvatarId = getSavedAvatarId();
 
-function runSplashScreen() {
-  if (!splashEl || !splashFillEl || !splashPctEl) return;
+function getAvatarById(id) {
+  return ANIMAL_AVATARS.find((a) => a.id === id) || ANIMAL_AVATARS[0];
+}
+
+function getSavedUsername() {
+  try {
+    return (localStorage.getItem(USERNAME_STORAGE_KEY) || "").trim();
+  } catch {
+    return "";
+  }
+}
+
+function getSavedAvatarId() {
+  try {
+    const saved = (localStorage.getItem(AVATAR_STORAGE_KEY) || "").trim();
+    return ANIMAL_AVATARS.some((a) => a.id === saved) ? saved : ANIMAL_AVATARS[0].id;
+  } catch {
+    return ANIMAL_AVATARS[0].id;
+  }
+}
+
+function savePlayerProfile(name, avatarId) {
+  const cleaned = String(name || "").trim().slice(0, 20);
+  const validAvatar = getAvatarById(avatarId).id;
+  playerName = cleaned;
+  playerAvatarId = validAvatar;
+  try {
+    if (cleaned) {
+      localStorage.setItem(USERNAME_STORAGE_KEY, cleaned);
+    } else {
+      localStorage.removeItem(USERNAME_STORAGE_KEY);
+    }
+    localStorage.setItem(AVATAR_STORAGE_KEY, validAvatar);
+  } catch {}
+  syncPlayerProfileUI();
+}
+
+function syncPlayerProfileUI() {
+  const avatar = getAvatarById(playerAvatarId);
+
+  if (homeProfileIconEl) {
+    homeProfileIconEl.innerHTML = avatar.svg;
+  }
+
+  if (homeProfileDotEl) {
+    homeProfileDotEl.hidden = Boolean(playerName);
+  }
+
+  if (homePlayerPreviewEl) {
+    if (playerName) {
+      homePlayerPreviewEl.classList.remove("missing");
+      homePlayerPreviewEl.innerHTML = `<span class="avatar-mini">${avatar.svg}</span><span></span>`;
+      homePlayerPreviewEl.querySelector("span:last-child").textContent = playerName;
+    } else {
+      homePlayerPreviewEl.classList.add("missing");
+      homePlayerPreviewEl.textContent = "Imposta nome e avatar per iniziare";
+    }
+  }
+
+  if (playerNameBtnEl) {
+    if (playerName) {
+      playerNameBtnEl.innerHTML = `<span class="avatar-mini">${avatar.svg}</span><span></span>`;
+      playerNameBtnEl.querySelector("span:last-child").textContent = playerName;
+      playerNameBtnEl.classList.add("visible");
+    } else {
+      playerNameBtnEl.innerHTML = "";
+      playerNameBtnEl.classList.remove("visible");
+    }
+  }
+}
+
+function getLocalDateKey(offsetDays = 0) {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function getDailyRewardState() {
+  const today = getLocalDateKey(0);
+  const yesterday = getLocalDateKey(-1);
+  let saved = { lastClaimDate: "", streak: 0 };
+
+  try {
+    const raw = localStorage.getItem(DAILY_REWARD_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object") {
+        saved = {
+          lastClaimDate: String(parsed.lastClaimDate || ""),
+          streak: Math.max(0, Math.min(7, Number(parsed.streak) || 0))
+        };
+      }
+    }
+  } catch {}
+
+  const claimedToday = saved.lastClaimDate === today;
+  let currentStreak = saved.streak;
+
+  if (!claimedToday && saved.lastClaimDate !== yesterday) {
+    currentStreak = 0;
+  } else if (!claimedToday && saved.lastClaimDate === yesterday && currentStreak >= 7) {
+    currentStreak = 0;
+  }
+
+  const nextDay = claimedToday ? currentStreak : Math.min(7, currentStreak + 1);
+  return { today, claimedToday, currentStreak, nextDay };
+}
+
+function saveDailyRewardState(lastClaimDate, streak) {
+  try {
+    localStorage.setItem(
+      DAILY_REWARD_STORAGE_KEY,
+      JSON.stringify({ lastClaimDate, streak })
+    );
+  } catch {}
+}
+
+function syncDailyBadgeUI() {
+  if (!homeDailyDotEl) return;
+  const info = getDailyRewardState();
+  homeDailyDotEl.hidden = info.claimedToday;
+}
+
+function openDailyRewardsModal() {
+  hideModal(modalRootEl);
+
+  const backdrop = document.createElement("div");
+  backdrop.className = "modal-backdrop";
+
+  const card = document.createElement("div");
+  card.className = "modal-card";
+
+  const header = document.createElement("div");
+  header.className = "daily-header";
+
+  const titleWrap = document.createElement("div");
+  const title = document.createElement("h2");
+  title.className = "daily-title";
+  title.textContent = "Bonus Settimanali";
+  const sub = document.createElement("p");
+  sub.className = "daily-sub";
+  sub.textContent = "Accedi 7 giorni di fila per il Gran Premio!";
+  titleWrap.append(title, sub);
+
+  const streakBadge = document.createElement("span");
+  streakBadge.className = "daily-streak-badge";
+  header.append(titleWrap, streakBadge);
+
+  const grid = document.createElement("div");
+  grid.className = "daily-grid";
+
+  const claimBtn = document.createElement("button");
+  claimBtn.type = "button";
+  claimBtn.className = "daily-claim-btn";
+
+  const actions = document.createElement("div");
+  actions.className = "modal-actions";
+  const closeBtn = document.createElement("button");
+  closeBtn.type = "button";
+  closeBtn.textContent = "Chiudi";
+  closeBtn.addEventListener("click", () => hideModal(modalRootEl));
+  actions.appendChild(closeBtn);
+
+  function refresh() {
+    const info = getDailyRewardState();
+    streakBadge.textContent = `${info.currentStreak} / 7`;
+    grid.innerHTML = "";
+
+    for (const item of DAILY_REWARDS) {
+      const cell = document.createElement("div");
+      cell.className = "daily-day";
+      if (item.grand) cell.classList.add("grand");
+
+      const isClaimed = item.day <= info.currentStreak;
+      const isToday = !info.claimedToday && item.day === info.nextDay;
+
+      if (isClaimed) cell.classList.add("claimed");
+      if (isToday) cell.classList.add("today");
+
+      if (item.grand) {
+        const left = document.createElement("div");
+        const num = document.createElement("div");
+        num.className = "daily-day-num";
+        num.textContent = "Giorno 7";
+        const rew = document.createElement("div");
+        rew.className = "daily-day-reward";
+        rew.textContent = item.label;
+        left.append(num, rew);
+
+        const right = document.createElement("div");
+        right.className = "daily-day-icon";
+        right.textContent = isClaimed ? "✅" : item.icon;
+        cell.append(left, right);
+      } else {
+        const num = document.createElement("div");
+        num.className = "daily-day-num";
+        num.textContent = `Giorno ${item.day}`;
+
+        const icon = document.createElement("div");
+        icon.className = "daily-day-icon";
+        icon.textContent = item.icon;
+
+        const rew = document.createElement("div");
+        rew.className = "daily-day-reward";
+        rew.textContent = item.label;
+
+        cell.append(num, icon, rew);
+
+        if (isClaimed) {
+          const status = document.createElement("div");
+          status.className = "daily-day-status";
+          status.textContent = "Riscattato ✓";
+          cell.appendChild(status);
+        }
+      }
+
+      grid.appendChild(cell);
+    }
+
+    if (info.claimedToday) {
+      claimBtn.disabled = true;
+      claimBtn.textContent = "PREMIO DI OGGI RISCATTATO ✓";
+    } else {
+      const todayReward = DAILY_REWARDS[info.nextDay - 1];
+      claimBtn.disabled = false;
+      claimBtn.textContent = todayReward.grand
+        ? "RISCATTA GRAN PREMIO (GIORNO 7)"
+        : `RISCATTA GIORNO ${info.nextDay} (${todayReward.label})`;
+    }
+
+    syncDailyBadgeUI();
+  }
+
+  claimBtn.addEventListener("click", () => {
+    const info = getDailyRewardState();
+    if (info.claimedToday) return;
+    const rewardItem = DAILY_REWARDS[info.nextDay - 1];
+    if (!rewardItem) return;
+
+    for (const [power, amount] of Object.entries(rewardItem.rewards)) {
+      addCharges(power, amount);
+    }
+    saveDailyRewardState(info.today, info.nextDay);
+    spawnRewardFlyby(rewardItem.flyby);
+    refresh();
+  });
+
+  backdrop.addEventListener("click", (e) => {
+    if (e.target === backdrop) hideModal(modalRootEl);
+  });
+
+  card.append(header, grid, claimBtn, actions);
+  backdrop.appendChild(card);
+  modalRootEl.appendChild(backdrop);
+  refresh();
+}
+
+function openProfileModal(onSaved = null, requiredForPlay = false) {
+  hideModal(modalRootEl);
+
+  let selectedAvatarId = playerAvatarId;
+
+  const backdrop = document.createElement("div");
+  backdrop.className = "modal-backdrop";
+
+  const card = document.createElement("div");
+  card.className = "modal-card";
+
+  const title = document.createElement("h2");
+  title.className = "modal-title";
+  title.textContent = "Profilo Giocatore";
+
+  const msg = document.createElement("p");
+  msg.className = "modal-message";
+  msg.textContent = "Inserisci il tuo nome (obbligatorio) e scegli il tuo animale avatar.";
+
+  const input = document.createElement("input");
+  input.type = "text";
+  input.className = "username-input";
+  input.placeholder = "Nome giocatore...";
+  input.maxLength = 20;
+  input.value = playerName;
+
+  const errorEl = document.createElement("div");
+  errorEl.className = "form-error";
+
+  const avatarGrid = document.createElement("div");
+  avatarGrid.className = "avatar-grid";
+
+  const optionEls = ANIMAL_AVATARS.map((animal) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "avatar-option";
+    if (animal.id === selectedAvatarId) btn.classList.add("selected");
+
+    const pic = document.createElement("span");
+    pic.className = "avatar-option-pic";
+    pic.innerHTML = animal.svg;
+
+    const lbl = document.createElement("span");
+    lbl.className = "avatar-option-name";
+    lbl.textContent = animal.name;
+
+    btn.append(pic, lbl);
+    btn.addEventListener("click", () => {
+      selectedAvatarId = animal.id;
+      for (const el of optionEls) el.classList.remove("selected");
+      btn.classList.add("selected");
+    });
+
+    avatarGrid.appendChild(btn);
+    return btn;
+  });
+
+  const actions = document.createElement("div");
+  actions.className = "modal-actions";
+
+  if (!requiredForPlay) {
+    const cancelBtn = document.createElement("button");
+    cancelBtn.type = "button";
+    cancelBtn.textContent = "Chiudi";
+    cancelBtn.addEventListener("click", () => hideModal(modalRootEl));
+    actions.appendChild(cancelBtn);
+  }
+
+  const saveBtn = document.createElement("button");
+  saveBtn.type = "button";
+  saveBtn.className = "primary";
+  saveBtn.textContent = requiredForPlay ? "Salva e Gioca" : "Salva Profilo";
+
+  function submit() {
+    const val = input.value.trim();
+    if (!val) {
+      input.classList.add("invalid");
+      errorEl.textContent = "Il nome giocatore è obbligatorio.";
+      input.focus();
+      return;
+    }
+    savePlayerProfile(val, selectedAvatarId);
+    hideModal(modalRootEl);
+    if (typeof onSaved === "function") onSaved();
+  }
+
+  input.addEventListener("input", () => {
+    input.classList.remove("invalid");
+    errorEl.textContent = "";
+  });
+
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") submit();
+  });
+
+  saveBtn.addEventListener("click", submit);
+
+  if (!requiredForPlay) {
+    backdrop.addEventListener("click", (e) => {
+      if (e.target === backdrop) hideModal(modalRootEl);
+    });
+  }
+
+  actions.appendChild(saveBtn);
+  card.append(title, msg, input, errorEl, avatarGrid, actions);
+  backdrop.appendChild(card);
+  modalRootEl.appendChild(backdrop);
+
+  requestAnimationFrame(() => input.focus());
+}
+
+function enterGameFromHome() {
+  if (!playerName) {
+    openProfileModal(() => enterGameFromHome(), true);
+    return;
+  }
+  if (homeScreenEl) {
+    homeScreenEl.classList.add("hidden");
+  }
+  loadLevel(getLastLevel(), false);
+  setTimeout(() => startTour(false), 380);
+}
+
+function initHomeScreen() {
+  const savedLevel = getLastLevel();
+  if (homeLevelInfoEl) {
+    homeLevelInfoEl.textContent = savedLevel > 1 ? `Continua · Livello ${savedLevel}` : "Livello 1";
+  }
+
+  syncPlayerProfileUI();
+  syncDailyBadgeUI();
+
+  if (btnHomeProfileEl) {
+    btnHomeProfileEl.addEventListener("click", () => openProfileModal(null, false));
+  }
+  if (btnHomeDailyEl) {
+    btnHomeDailyEl.addEventListener("click", () => openDailyRewardsModal());
+  }
+  if (btnHomePlayEl) {
+    btnHomePlayEl.addEventListener("click", enterGameFromHome);
+  }
+}
+
+function closeTour(markDone = true) {
+  if (markDone) {
+    try {
+      localStorage.setItem(TUTORIAL_STORAGE_KEY, "1");
+    } catch {}
+  }
+  if (tourState) {
+    clearTimeout(tourState.advanceTimer);
+    tourState.spotlight.remove();
+    tourState.card.remove();
+    tourState = null;
+    hintIds = [];
+    clearHintRings();
+    if (state) syncUI("ok");
+  }
+}
+
+function positionTourTarget(target) {
+  if (!tourState || !target) return;
+  const pad = 8;
+  const rect = target.getBoundingClientRect();
+  const top = Math.max(6, rect.top - pad);
+  const left = Math.max(6, rect.left - pad);
+  const width = Math.min(window.innerWidth - 12, rect.width + pad * 2);
+  const height = Math.min(window.innerHeight - 12, rect.height + pad * 2);
+
+  tourState.spotlight.style.top = `${top}px`;
+  tourState.spotlight.style.left = `${left}px`;
+  tourState.spotlight.style.width = `${width}px`;
+  tourState.spotlight.style.height = `${height}px`;
+
+  const cardRect = tourState.card.getBoundingClientRect();
+  const spaceBelow = window.innerHeight - (top + height);
+  let cardTop = spaceBelow >= cardRect.height + 20 ? top + height + 14 : Math.max(16, top - cardRect.height - 14);
+  let cardLeft = left + width / 2 - cardRect.width / 2;
+  cardLeft = Math.max(16, Math.min(window.innerWidth - cardRect.width - 16, cardLeft));
+  cardTop = Math.max(16, Math.min(window.innerHeight - cardRect.height - 16, cardTop));
+
+  tourState.card.style.top = `${cardTop}px`;
+  tourState.card.style.left = `${cardLeft}px`;
+}
+
+function startTour(force = false) {
+  if (!force) {
+    try {
+      if (localStorage.getItem(TUTORIAL_STORAGE_KEY) === "1") return;
+    } catch {}
+  }
+
+  closeTour(false);
+
+  const moves = state ? findValidMoves(state) : [];
+  const boardPair = moves.find(([a, b]) => a.state === "board" && b.state === "board") || null;
+
+  const spotlight = document.createElement("div");
+  spotlight.className = "tour-spotlight";
+
+  const card = document.createElement("div");
+  card.className = "tour-card";
+
+  const tagEl = document.createElement("div");
+  tagEl.className = "tour-step-tag";
+
+  const titleEl = document.createElement("h3");
+  titleEl.className = "tour-title";
+
+  const textEl = document.createElement("p");
+  textEl.className = "tour-text";
+  textEl.style.whiteSpace = "pre-line";
+
+  const footer = document.createElement("div");
+  footer.className = "tour-footer";
+
+  const skipBtn = document.createElement("button");
+  skipBtn.type = "button";
+  skipBtn.className = "tour-skip";
+  skipBtn.textContent = "Salta";
+  skipBtn.addEventListener("click", () => closeTour(true));
+
+  const nav = document.createElement("div");
+  nav.className = "tour-nav";
+
+  const prevBtn = document.createElement("button");
+  prevBtn.type = "button";
+  prevBtn.textContent = "Indietro";
+
+  const nextBtn = document.createElement("button");
+  nextBtn.type = "button";
+  nextBtn.className = "tour-next";
+
+  nav.append(prevBtn, nextBtn);
+  footer.append(skipBtn, nav);
+  card.append(tagEl, titleEl, textEl, footer);
+
+  document.body.append(spotlight, card);
+
+  tourState = {
+    stepIndex: 0,
+    pair: boardPair,
+    expectedTileId: null,
+    advanceTimer: null,
+    spotlight,
+    card,
+    renderStep: null
+  };
+
+  function renderStep() {
+    if (!tourState) return;
+    const step = TOUR_STEPS[tourState.stepIndex];
+    const isGuided = Boolean(step.interactive && tourState.pair && tourState.pair[step.tileIndex]);
+
+    tagEl.textContent = `Guida rapida · ${tourState.stepIndex + 1} / ${TOUR_STEPS.length}`;
+    titleEl.textContent = step.title;
+    textEl.textContent = step.text;
+
+    if (isGuided) {
+      const targetTile = tourState.pair[step.tileIndex];
+      tourState.expectedTileId = targetTile.id;
+      hintIds = [targetTile.id];
+      syncUI("ok");
+      prevBtn.style.display = "none";
+      nextBtn.style.display = "none";
+      requestAnimationFrame(() => {
+        const tileEl = boardEl.querySelector(".tile.hint") || boardEl;
+        positionTourTarget(tileEl);
+      });
+    } else {
+      tourState.expectedTileId = null;
+      if (hintIds.length > 0) {
+        hintIds = [];
+        syncUI("ok");
+      }
+      prevBtn.style.display = tourState.stepIndex > 2 ? "" : "none";
+      nextBtn.style.display = "";
+      nextBtn.textContent = tourState.stepIndex === TOUR_STEPS.length - 1 ? "Inizia!" : "Avanti";
+      requestAnimationFrame(() => {
+        const el = document.querySelector(step.selector);
+        positionTourTarget(el);
+      });
+    }
+  }
+
+  tourState.renderStep = renderStep;
+
+  prevBtn.addEventListener("click", () => {
+    if (tourState && tourState.stepIndex > 2) {
+      tourState.stepIndex -= 1;
+      renderStep();
+    }
+  });
+
+  nextBtn.addEventListener("click", () => {
+    if (!tourState) return;
+    if (tourState.stepIndex < TOUR_STEPS.length - 1) {
+      tourState.stepIndex += 1;
+      renderStep();
+    } else {
+      closeTour(true);
+    }
+  });
+
+  renderStep();
+}
+
+function runSplashScreen(onDone) {
+  if (!splashEl || !splashFillEl || !splashPctEl) {
+    if (typeof onDone === "function") onDone();
+    return;
+  }
   const start = performance.now();
 
   function step(now) {
@@ -109,7 +784,10 @@ function runSplashScreen() {
     } else {
       setTimeout(() => {
         splashEl.classList.add("hidden");
-        setTimeout(() => splashEl.remove(), 450);
+        setTimeout(() => {
+          splashEl.remove();
+          if (typeof onDone === "function") onDone();
+        }, 420);
       }, 160);
     }
   }
@@ -286,7 +964,7 @@ function syncUI(status = "ok") {
     showModal(modalRootEl, {
       variant: "victory",
       badgeText: `Completato · ${state.info.label}`,
-      title: "Livello superato!!",
+      title: playerName ? `Grande ${playerName}!` : "Livello superato!!",
       message: `Premio sbloccato: +1 ${rewardLabel}`,
       scoreCounter: {
         label: "Punteggio accumulato",
@@ -323,6 +1001,11 @@ function syncUI(status = "ok") {
 
 function handleTileSelect(tileId) {
   if (!state || state.isResolvingMatch) return;
+  if (tourState && tourState.expectedTileId && tileId !== tourState.expectedTileId) {
+    return;
+  }
+
+  const matchedTourMove = Boolean(tourState && tourState.expectedTileId === tileId);
   hintIds = [];
   clearHintRings();
   const result = selectTile(state, tileId);
@@ -349,10 +1032,24 @@ function handleTileSelect(tileId) {
         syncUI(finalResult.status);
       }
     }, MATCH_FADE_MS + 700);
+
+    if (matchedTourMove && tourState) {
+      tourState.expectedTileId = null;
+      tourState.advanceTimer = setTimeout(() => {
+        if (!tourState) return;
+        tourState.stepIndex = 2;
+        tourState.renderStep();
+      }, MATCH_FADE_MS + 120);
+    }
     return;
   }
 
   syncUI(result.status);
+
+  if (matchedTourMove && tourState && tourState.stepIndex === 0) {
+    tourState.stepIndex = 1;
+    tourState.renderStep();
+  }
 }
 
 function handleShuffle() {
@@ -375,6 +1072,7 @@ function handleShuffle() {
 }
 
 function loadLevel(level, forceNewSeed = false) {
+  closeTour(false);
   clearTimeout(matchTimeoutId);
   clearTimeout(matchWatchdogId);
   clearTimeout(shuffleTimeoutId);
@@ -404,10 +1102,19 @@ function loadLevel(level, forceNewSeed = false) {
 
 window.addEventListener("resize", () => {
   clearHintRings();
-  refitBoard(boardEl);
+  if (state) refitBoard(boardEl);
+  if (tourState && tourState.renderStep) {
+    tourState.renderStep();
+  }
 });
 
 document.getElementById("btn-go").addEventListener("click", () => loadLevel(levelInputEl.value, false));
+if (btnHelpEl) {
+  btnHelpEl.addEventListener("click", () => startTour(true));
+}
+if (playerNameBtnEl) {
+  playerNameBtnEl.addEventListener("click", () => openProfileModal(null, false));
+}
 
 btnUndoEl.addEventListener("click", () => {
   if (!state || state.isResolvingMatch || charges.undo <= 0) return;
@@ -439,5 +1146,5 @@ btnHintEl.addEventListener("click", () => {
 });
 
 initProgressTicks();
-loadLevel(getLastLevel(), false);
+initHomeScreen();
 runSplashScreen();
