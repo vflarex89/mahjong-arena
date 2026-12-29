@@ -19,6 +19,15 @@ import {
   saveCharges
 } from "./services/storage.js";
 import {
+  getOrCreateFriendCode,
+  syncPlayerProfileToCloud,
+  sendFriendRequest,
+  acceptFriendRequest,
+  declineFriendRequest,
+  removeFriend,
+  subscribeToSocial
+} from "./services/cloud.js";
+import {
   renderTray,
   renderBoard,
   refitBoard,
@@ -59,6 +68,151 @@ const POWER_LABELS = {
   shuffle: "Mescola",
   resume: "Riprendi"
 };
+
+const TIMEZONE_TO_COUNTRY = {
+  "Europe/Rome": "IT",
+  "Europe/Vatican": "IT",
+  "Europe/San_Marino": "IT",
+  "Europe/Zurich": "CH",
+  "Europe/Paris": "FR",
+  "Europe/Madrid": "ES",
+  "Atlantic/Canary": "ES",
+  "Europe/Berlin": "DE",
+  "Europe/London": "GB",
+  "Europe/Lisbon": "PT",
+  "Atlantic/Madeira": "PT",
+  "Europe/Amsterdam": "NL",
+  "Europe/Brussels": "BE",
+  "Europe/Vienna": "AT",
+  "Europe/Warsaw": "PL",
+  "Europe/Bucharest": "RO",
+  "Europe/Athens": "GR",
+  "America/New_York": "US",
+  "America/Chicago": "US",
+  "America/Denver": "US",
+  "America/Los_Angeles": "US",
+  "America/Phoenix": "US",
+  "America/Anchorage": "US",
+  "Pacific/Honolulu": "US",
+  "America/Sao_Paulo": "BR",
+  "America/Argentina/Buenos_Aires": "AR",
+  "America/Toronto": "CA",
+  "America/Vancouver": "CA",
+  "America/Montreal": "CA",
+  "Asia/Tokyo": "JP",
+  "Asia/Shanghai": "CN",
+  "Australia/Sydney": "AU",
+  "Australia/Melbourne": "AU",
+  "Australia/Perth": "AU"
+};
+
+const NATIONALITIES = [
+  {
+    code: "IT",
+    label: "Italia",
+    svg: `<svg viewBox="0 0 30 20" class="flag-svg"><rect width="10" height="20" fill="#009246"/><rect x="10" width="10" height="20" fill="#ffffff"/><rect x="20" width="10" height="20" fill="#ce2b37"/></svg>`
+  },
+  {
+    code: "CH",
+    label: "Svizzera",
+    svg: `<svg viewBox="0 0 30 20" class="flag-svg"><rect width="30" height="20" fill="#d52b1e"/><rect x="13" y="4" width="4" height="12" fill="#ffffff"/><rect x="9" y="8" width="12" height="4" fill="#ffffff"/></svg>`
+  },
+  {
+    code: "FR",
+    label: "Francia",
+    svg: `<svg viewBox="0 0 30 20" class="flag-svg"><rect width="10" height="20" fill="#0055a4"/><rect x="10" width="10" height="20" fill="#ffffff"/><rect x="20" width="10" height="20" fill="#ef4135"/></svg>`
+  },
+  {
+    code: "ES",
+    label: "Spagna",
+    svg: `<svg viewBox="0 0 30 20" class="flag-svg"><rect width="30" height="20" fill="#aa151b"/><rect y="5" width="30" height="10" fill="#f1bf00"/></svg>`
+  },
+  {
+    code: "DE",
+    label: "Germania",
+    svg: `<svg viewBox="0 0 30 20" class="flag-svg"><rect width="30" height="6.7" fill="#000000"/><rect y="6.7" width="30" height="6.7" fill="#dd0000"/><rect y="13.3" width="30" height="6.7" fill="#ffce00"/></svg>`
+  },
+  {
+    code: "GB",
+    label: "Regno Unito",
+    svg: `<svg viewBox="0 0 30 20" class="flag-svg"><rect width="30" height="20" fill="#012169"/><path d="M0 0L30 20M30 0L0 20" stroke="#ffffff" stroke-width="4"/><path d="M0 0L30 20M30 0L0 20" stroke="#c8102e" stroke-width="2"/><path d="M15 0V20M0 10H30" stroke="#ffffff" stroke-width="6"/><path d="M15 0V20M0 10H30" stroke="#c8102e" stroke-width="3.5"/></svg>`
+  },
+  {
+    code: "US",
+    label: "Stati Uniti",
+    svg: `<svg viewBox="0 0 30 20" class="flag-svg"><rect width="30" height="20" fill="#ffffff"/><path d="M0 1.5H30M0 5.5H30M0 9.5H30M0 13.5H30M0 17.5H30" stroke="#b22234" stroke-width="2"/><rect width="13" height="11" fill="#3c3b6e"/></svg>`
+  },
+  {
+    code: "PT",
+    label: "Portogallo",
+    svg: `<svg viewBox="0 0 30 20" class="flag-svg"><rect width="12" height="20" fill="#006600"/><rect x="12" width="18" height="20" fill="#ff0000"/><circle cx="12" cy="10" r="3.6" fill="#ffcc00"/></svg>`
+  },
+  {
+    code: "NL",
+    label: "Paesi Bassi",
+    svg: `<svg viewBox="0 0 30 20" class="flag-svg"><rect width="30" height="6.7" fill="#ae1c28"/><rect y="6.7" width="30" height="6.7" fill="#ffffff"/><rect y="13.3" width="30" height="6.7" fill="#21468b"/></svg>`
+  },
+  {
+    code: "BE",
+    label: "Belgio",
+    svg: `<svg viewBox="0 0 30 20" class="flag-svg"><rect width="10" height="20" fill="#000000"/><rect x="10" width="10" height="20" fill="#fae042"/><rect x="20" width="10" height="20" fill="#ed2939"/></svg>`
+  },
+  {
+    code: "AT",
+    label: "Austria",
+    svg: `<svg viewBox="0 0 30 20" class="flag-svg"><rect width="30" height="6.7" fill="#ed2939"/><rect y="6.7" width="30" height="6.7" fill="#ffffff"/><rect y="13.3" width="30" height="6.7" fill="#ed2939"/></svg>`
+  },
+  {
+    code: "PL",
+    label: "Polonia",
+    svg: `<svg viewBox="0 0 30 20" class="flag-svg"><rect width="30" height="10" fill="#ffffff"/><rect y="10" width="30" height="10" fill="#dc143c"/></svg>`
+  },
+  {
+    code: "RO",
+    label: "Romania",
+    svg: `<svg viewBox="0 0 30 20" class="flag-svg"><rect width="10" height="20" fill="#002b7f"/><rect x="10" width="10" height="20" fill="#fcd116"/><rect x="20" width="10" height="20" fill="#ce1126"/></svg>`
+  },
+  {
+    code: "GR",
+    label: "Grecia",
+    svg: `<svg viewBox="0 0 30 20" class="flag-svg"><rect width="30" height="20" fill="#0d5eaf"/><path d="M0 3.3H30M0 7.7H30M0 12.2H30M0 16.6H30" stroke="#ffffff" stroke-width="2.2"/><rect width="11" height="11" fill="#0d5eaf"/><path d="M5.5 0V11M0 5.5H11" stroke="#ffffff" stroke-width="2.2"/></svg>`
+  },
+  {
+    code: "BR",
+    label: "Brasile",
+    svg: `<svg viewBox="0 0 30 20" class="flag-svg"><rect width="30" height="20" fill="#009b3a"/><polygon points="15,2 27,10 15,18 3,10" fill="#ffdf00"/><circle cx="15" cy="10" r="4.2" fill="#002776"/></svg>`
+  },
+  {
+    code: "AR",
+    label: "Argentina",
+    svg: `<svg viewBox="0 0 30 20" class="flag-svg"><rect width="30" height="6.7" fill="#74acdf"/><rect y="6.7" width="30" height="6.7" fill="#ffffff"/><rect y="13.3" width="30" height="6.7" fill="#74acdf"/><circle cx="15" cy="10" r="2.3" fill="#f6b40e"/></svg>`
+  },
+  {
+    code: "CA",
+    label: "Canada",
+    svg: `<svg viewBox="0 0 30 20" class="flag-svg"><rect width="7.5" height="20" fill="#ff0000"/><rect x="7.5" width="15" height="20" fill="#ffffff"/><rect x="22.5" width="7.5" height="20" fill="#ff0000"/><polygon points="15,5 17,9 20,9 17.5,11.5 18.5,15 15,13 11.5,15 12.5,11.5 10,9 13,9" fill="#ff0000"/></svg>`
+  },
+  {
+    code: "JP",
+    label: "Giappone",
+    svg: `<svg viewBox="0 0 30 20" class="flag-svg"><rect width="30" height="20" fill="#ffffff"/><circle cx="15" cy="10" r="5.5" fill="#bc002d"/></svg>`
+  },
+  {
+    code: "CN",
+    label: "Cina",
+    svg: `<svg viewBox="0 0 30 20" class="flag-svg"><rect width="30" height="20" fill="#de2910"/><polygon points="6,3.5 7,6.5 10,6.5 7.6,8.2 8.5,11 6,9.2 3.5,11 4.4,8.2 2,6.5 5,6.5" fill="#ffde00"/></svg>`
+  },
+  {
+    code: "AU",
+    label: "Australia",
+    svg: `<svg viewBox="0 0 30 20" class="flag-svg"><rect width="30" height="20" fill="#00008b"/><rect width="14" height="10" fill="#012169"/><path d="M7 0V10M0 5H14" stroke="#ffffff" stroke-width="2.4"/><path d="M7 0V10M0 5H14" stroke="#c8102e" stroke-width="1.3"/><circle cx="22" cy="6" r="1.2" fill="#ffffff"/><circle cx="25" cy="10" r="1.2" fill="#ffffff"/><circle cx="21" cy="14" r="1.4" fill="#ffffff"/><circle cx="7" cy="15" r="1.6" fill="#ffffff"/></svg>`
+  },
+  {
+    code: "WORLD",
+    label: "Altro",
+    svg: `<svg viewBox="0 0 30 20" class="flag-svg"><rect width="30" height="20" fill="#0f3d5e"/><circle cx="15" cy="10" r="7" fill="#22c55e" stroke="#e0f2fe" stroke-width="1.2"/><path d="M8 10H22M15 3V17" stroke="#e0f2fe" stroke-width="1"/></svg>`
+  }
+];
 
 const ANIMAL_AVATARS = [
   {
@@ -155,8 +309,10 @@ const homeLevelInfoEl = document.getElementById("home-level-info");
 const homePlayerPreviewEl = document.getElementById("home-player-preview");
 const homeProfileIconEl = document.getElementById("home-profile-icon");
 const homeProfileDotEl = document.getElementById("home-profile-dot");
+const homeFriendsDotEl = document.getElementById("home-friends-dot");
 const homeDailyDotEl = document.getElementById("home-daily-dot");
 const btnHomeProfileEl = document.getElementById("btn-home-profile");
+const btnHomeFriendsEl = document.getElementById("btn-home-friends");
 const btnHomePlayEl = document.getElementById("btn-home-play");
 const btnHomeDailyEl = document.getElementById("btn-home-daily");
 const trayEl = document.getElementById("selection-tray");
@@ -196,9 +352,43 @@ let tourState = null;
 let charges = getSavedCharges();
 let playerName = getSavedUsername();
 let playerAvatarId = getSavedAvatarId();
+const playerNationality = detectUserNationality();
+const playerFriendCode = getOrCreateFriendCode();
+
+let socialState = { friends: [], incomingRequests: [] };
+let refreshFriendsModalFn = null;
 
 function getAvatarById(id) {
   return ANIMAL_AVATARS.find((a) => a.id === id) || ANIMAL_AVATARS[0];
+}
+
+function getNationalityByCode(code) {
+  return NATIONALITIES.find((n) => n.code === code) || NATIONALITIES[NATIONALITIES.length - 1];
+}
+
+function detectUserNationality() {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (tz && TIMEZONE_TO_COUNTRY[tz]) {
+      return TIMEZONE_TO_COUNTRY[tz];
+    }
+  } catch {}
+
+  const langs = Array.isArray(navigator.languages) && navigator.languages.length > 0
+    ? navigator.languages
+    : [navigator.language || ""];
+
+  for (const lang of langs) {
+    const parts = String(lang).split("-");
+    if (parts.length >= 2) {
+      const region = parts[1].toUpperCase();
+      if (NATIONALITIES.some((n) => n.code === region)) {
+        return region;
+      }
+    }
+  }
+
+  return "WORLD";
 }
 
 function getSavedUsername() {
@@ -218,6 +408,17 @@ function getSavedAvatarId() {
   }
 }
 
+function pushProfileToCloud(levelOverride = null) {
+  if (!playerName) return;
+  syncPlayerProfileToCloud({
+    code: playerFriendCode,
+    name: playerName,
+    avatarId: playerAvatarId,
+    nationality: playerNationality,
+    level: levelOverride ?? getLastLevel()
+  });
+}
+
 function savePlayerProfile(name, avatarId) {
   const cleaned = String(name || "").trim().slice(0, 20);
   const validAvatar = getAvatarById(avatarId).id;
@@ -232,10 +433,13 @@ function savePlayerProfile(name, avatarId) {
     localStorage.setItem(AVATAR_STORAGE_KEY, validAvatar);
   } catch {}
   syncPlayerProfileUI();
+  pushProfileToCloud();
 }
 
 function syncPlayerProfileUI() {
   const avatar = getAvatarById(playerAvatarId);
+  const nat = getNationalityByCode(playerNationality);
+  const flagHtml = nat.svg ? `<span class="player-flag" title="${nat.label}">${nat.svg}</span>` : "";
 
   if (homeProfileIconEl) {
     homeProfileIconEl.innerHTML = avatar.svg;
@@ -248,8 +452,8 @@ function syncPlayerProfileUI() {
   if (homePlayerPreviewEl) {
     if (playerName) {
       homePlayerPreviewEl.classList.remove("missing");
-      homePlayerPreviewEl.innerHTML = `<span class="avatar-mini">${avatar.svg}</span><span></span>`;
-      homePlayerPreviewEl.querySelector("span:last-child").textContent = playerName;
+      homePlayerPreviewEl.innerHTML = `<span class="avatar-mini">${avatar.svg}</span>${flagHtml}<span class="player-name-text"></span>`;
+      homePlayerPreviewEl.querySelector(".player-name-text").textContent = playerName;
     } else {
       homePlayerPreviewEl.classList.add("missing");
       homePlayerPreviewEl.textContent = "Imposta nome e avatar per iniziare";
@@ -258,14 +462,223 @@ function syncPlayerProfileUI() {
 
   if (playerNameBtnEl) {
     if (playerName) {
-      playerNameBtnEl.innerHTML = `<span class="avatar-mini">${avatar.svg}</span><span></span>`;
-      playerNameBtnEl.querySelector("span:last-child").textContent = playerName;
+      playerNameBtnEl.innerHTML = `<span class="avatar-mini">${avatar.svg}</span>${flagHtml}<span class="player-name-text"></span>`;
+      playerNameBtnEl.querySelector(".player-name-text").textContent = playerName;
       playerNameBtnEl.classList.add("visible");
     } else {
       playerNameBtnEl.innerHTML = "";
       playerNameBtnEl.classList.remove("visible");
     }
   }
+}
+
+function syncFriendsBadgeUI() {
+  if (!homeFriendsDotEl) return;
+  const count = socialState.incomingRequests.length;
+  homeFriendsDotEl.textContent = String(count);
+  homeFriendsDotEl.hidden = count <= 0;
+}
+
+function openFriendsModal() {
+  if (!playerName) {
+    openProfileModal(() => openFriendsModal(), true);
+    return;
+  }
+
+  pushProfileToCloud();
+  hideModal(modalRootEl);
+
+  const backdrop = document.createElement("div");
+  backdrop.className = "modal-backdrop";
+
+  const card = document.createElement("div");
+  card.className = "modal-card";
+
+  const title = document.createElement("h2");
+  title.className = "modal-title";
+  title.textContent = "Amici";
+
+  const codeBox = document.createElement("div");
+  codeBox.className = "friend-code-box";
+
+  const codeMeta = document.createElement("div");
+  codeMeta.className = "friend-code-meta";
+  const codeLabel = document.createElement("span");
+  codeLabel.className = "friend-code-label";
+  codeLabel.textContent = "Il tuo Codice Amico";
+  const codeValue = document.createElement("span");
+  codeValue.className = "friend-code-value";
+  codeValue.textContent = playerFriendCode;
+  codeMeta.append(codeLabel, codeValue);
+
+  const copyBtn = document.createElement("button");
+  copyBtn.type = "button";
+  copyBtn.className = "friend-btn-sm";
+  copyBtn.textContent = "Copia";
+  copyBtn.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(playerFriendCode);
+      copyBtn.textContent = "Copiato ✓";
+      setTimeout(() => {
+        copyBtn.textContent = "Copia";
+      }, 1500);
+    } catch {}
+  });
+  codeBox.append(codeMeta, copyBtn);
+
+  const addRow = document.createElement("div");
+  addRow.className = "friend-add-row";
+  const codeInput = document.createElement("input");
+  codeInput.type = "text";
+  codeInput.className = "username-input";
+  codeInput.placeholder = "Inserisci codice (es. MA-4K9P)";
+  codeInput.maxLength = 7;
+
+  const addBtn = document.createElement("button");
+  addBtn.type = "button";
+  addBtn.className = "primary";
+  addBtn.textContent = "Aggiungi";
+  addRow.append(codeInput, addBtn);
+
+  const feedbackEl = document.createElement("div");
+  feedbackEl.className = "form-error";
+
+  const reqSection = document.createElement("div");
+  reqSection.className = "friend-section";
+  const reqTitle = document.createElement("div");
+  reqTitle.className = "friend-section-title";
+  reqTitle.textContent = "Richieste ricevute";
+  const reqList = document.createElement("div");
+  reqList.className = "friend-list";
+  reqSection.append(reqTitle, reqList);
+
+  const friendsSection = document.createElement("div");
+  friendsSection.className = "friend-section";
+  const friendsTitle = document.createElement("div");
+  friendsTitle.className = "friend-section-title";
+  friendsTitle.textContent = "I tuoi amici";
+  const friendsList = document.createElement("div");
+  friendsList.className = "friend-list";
+  friendsSection.append(friendsTitle, friendsList);
+
+  const actions = document.createElement("div");
+  actions.className = "modal-actions";
+  const closeBtn = document.createElement("button");
+  closeBtn.type = "button";
+  closeBtn.textContent = "Chiudi";
+
+  function closeModal() {
+    refreshFriendsModalFn = null;
+    hideModal(modalRootEl);
+  }
+
+  closeBtn.addEventListener("click", closeModal);
+  actions.appendChild(closeBtn);
+
+  function renderLists() {
+    reqList.innerHTML = "";
+    if (socialState.incomingRequests.length === 0) {
+      reqSection.style.display = "none";
+    } else {
+      reqSection.style.display = "flex";
+      for (const req of socialState.incomingRequests) {
+        const avatar = getAvatarById(req.avatarId);
+        const nat = getNationalityByCode(req.nationality);
+        const row = document.createElement("div");
+        row.className = "friend-row";
+
+        const info = document.createElement("div");
+        info.className = "friend-info";
+        info.innerHTML = `<span class="avatar-mini">${avatar.svg}</span><span class="player-flag" title="${nat.label}">${nat.svg}</span><span class="friend-name"></span>`;
+        info.querySelector(".friend-name").textContent = req.name || req.code;
+
+        const rowActions = document.createElement("div");
+        rowActions.className = "friend-row-actions";
+
+        const acceptBtn = document.createElement("button");
+        acceptBtn.type = "button";
+        acceptBtn.className = "friend-btn-sm friend-btn-accept";
+        acceptBtn.textContent = "Accetta";
+        acceptBtn.addEventListener("click", () => acceptFriendRequest(playerFriendCode, req.code));
+
+        const declineBtn = document.createElement("button");
+        declineBtn.type = "button";
+        declineBtn.className = "friend-btn-sm friend-btn-danger";
+        declineBtn.textContent = "✕";
+        declineBtn.addEventListener("click", () => declineFriendRequest(playerFriendCode, req.code));
+
+        rowActions.append(acceptBtn, declineBtn);
+        row.append(info, rowActions);
+        reqList.appendChild(row);
+      }
+    }
+
+    friendsList.innerHTML = "";
+    if (socialState.friends.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "friend-empty";
+      empty.textContent = "Nessun amico ancora. Condividi il tuo codice!";
+      friendsList.appendChild(empty);
+    } else {
+      for (const friend of socialState.friends) {
+        const avatar = getAvatarById(friend.avatarId);
+        const nat = getNationalityByCode(friend.nationality);
+        const row = document.createElement("div");
+        row.className = "friend-row";
+
+        const info = document.createElement("div");
+        info.className = "friend-info";
+        info.innerHTML = `<span class="avatar-mini">${avatar.svg}</span><span class="player-flag" title="${nat.label}">${nat.svg}</span><span class="friend-name"></span>`;
+        info.querySelector(".friend-name").textContent = friend.name || friend.code;
+
+        const rowActions = document.createElement("div");
+        rowActions.className = "friend-row-actions";
+
+        const lvl = document.createElement("span");
+        lvl.className = "friend-level";
+        lvl.textContent = `Liv. ${Math.max(1, Number(friend.level) || 1)}`;
+
+        const remBtn = document.createElement("button");
+        remBtn.type = "button";
+        remBtn.className = "friend-btn-sm friend-btn-danger";
+        remBtn.title = "Rimuovi amico";
+        remBtn.textContent = "✕";
+        remBtn.addEventListener("click", () => removeFriend(playerFriendCode, friend.code));
+
+        rowActions.append(lvl, remBtn);
+        row.append(info, rowActions);
+        friendsList.appendChild(row);
+      }
+    }
+  }
+
+  async function handleSend() {
+    const val = codeInput.value.trim();
+    if (!val) return;
+    addBtn.disabled = true;
+    feedbackEl.className = "form-error";
+    feedbackEl.textContent = "Invio in corso...";
+    const res = await sendFriendRequest(playerFriendCode, val);
+    addBtn.disabled = false;
+    feedbackEl.className = res.ok ? "form-success" : "form-error";
+    feedbackEl.textContent = res.message;
+    if (res.ok) codeInput.value = "";
+  }
+
+  addBtn.addEventListener("click", handleSend);
+  codeInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") handleSend();
+  });
+
+  backdrop.addEventListener("click", (e) => {
+    if (e.target === backdrop) closeModal();
+  });
+
+  refreshFriendsModalFn = renderLists;
+  card.append(title, codeBox, addRow, feedbackEl, reqSection, friendsSection, actions);
+  backdrop.appendChild(card);
+  modalRootEl.appendChild(backdrop);
+  renderLists();
 }
 
 function getLocalDateKey(offsetDays = 0) {
@@ -474,7 +887,7 @@ function openProfileModal(onSaved = null, requiredForPlay = false) {
 
   const msg = document.createElement("p");
   msg.className = "modal-message";
-  msg.textContent = "Inserisci il tuo nome (obbligatorio) e scegli il tuo animale avatar.";
+  msg.textContent = "Inserisci il tuo nome (obbligatorio) e scegli il tuo avatar.";
 
   const input = document.createElement("input");
   input.type = "text";
@@ -528,7 +941,7 @@ function openProfileModal(onSaved = null, requiredForPlay = false) {
   const saveBtn = document.createElement("button");
   saveBtn.type = "button";
   saveBtn.className = "primary";
-  saveBtn.textContent = requiredForPlay ? "Salva e Gioca" : "Salva Profilo";
+  saveBtn.textContent = requiredForPlay ? "Salva e Continua" : "Salva Profilo";
 
   function submit() {
     const val = input.value.trim();
@@ -588,9 +1001,22 @@ function initHomeScreen() {
 
   syncPlayerProfileUI();
   syncDailyBadgeUI();
+  syncFriendsBadgeUI();
+  pushProfileToCloud(savedLevel);
+
+  subscribeToSocial(playerFriendCode, (nextSocial) => {
+    socialState = nextSocial;
+    syncFriendsBadgeUI();
+    if (typeof refreshFriendsModalFn === "function") {
+      refreshFriendsModalFn();
+    }
+  });
 
   if (btnHomeProfileEl) {
     btnHomeProfileEl.addEventListener("click", () => openProfileModal(null, false));
+  }
+  if (btnHomeFriendsEl) {
+    btnHomeFriendsEl.addEventListener("click", () => openFriendsModal());
   }
   if (btnHomeDailyEl) {
     btnHomeDailyEl.addEventListener("click", () => openDailyRewardsModal());
@@ -960,6 +1386,7 @@ function syncUI(status = "ok") {
     });
 
     const nextLevel = Math.min(TOTAL_LEVELS, state.level + 1);
+    pushProfileToCloud(nextLevel);
 
     showModal(modalRootEl, {
       variant: "victory",
@@ -1091,6 +1518,7 @@ function loadLevel(level, forceNewSeed = false) {
   totalLevelTiles = Math.max(1, state.tiles.length);
   setLastLevel(state.level);
   applyTableTheme(state.level);
+  pushProfileToCloud(state.level);
 
   levelInputEl.value = String(state.level);
   badgeEl.textContent = state.info.label;

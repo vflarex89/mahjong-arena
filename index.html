@@ -38,6 +38,13 @@
 
         <div id="home-player-preview" class="home-player-preview"></div>
 
+        <button id="btn-home-play" type="button" class="home-play-hero" aria-label="Gioca">
+          <svg viewBox="0 0 24 24" class="home-svg-play">
+            <polygon points="7,4 20,12 7,20" fill="currentColor" />
+          </svg>
+          <span>GIOCA</span>
+        </button>
+
         <div class="home-actions">
           <button id="btn-home-profile" type="button" class="home-icon-tile" aria-label="Profilo giocatore">
             <span id="home-profile-dot" class="home-notify-dot" hidden>!</span>
@@ -45,13 +52,17 @@
             <span class="home-icon-label">PROFILO</span>
           </button>
 
-          <button id="btn-home-play" type="button" class="home-icon-tile play" aria-label="Gioca">
+          <button id="btn-home-friends" type="button" class="home-icon-tile" aria-label="Amici">
+            <span id="home-friends-dot" class="home-notify-dot" hidden>0</span>
             <span class="home-icon-visual">
-              <svg viewBox="0 0 24 24" class="home-svg-play">
-                <polygon points="7,4 20,12 7,20" fill="currentColor" />
+              <svg viewBox="0 0 24 24" class="home-svg-icon">
+                <circle cx="9" cy="8" r="3.5" />
+                <path d="M2.5 19c0-3.2 2.9-5.5 6.5-5.5s6.5 2.3 6.5 5.5" />
+                <circle cx="17" cy="9" r="2.8" />
+                <path d="M16.5 14c2.8.3 5 2.2 5 5" />
               </svg>
             </span>
-            <span class="home-icon-label">GIOCA</span>
+            <span class="home-icon-label">AMICI</span>
           </button>
 
           <button id="btn-home-daily" type="button" class="home-icon-tile" aria-label="Bonus settimanali">
