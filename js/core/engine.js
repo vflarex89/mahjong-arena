@@ -269,6 +269,7 @@ export function createLevelState(level, customSeed = null) {
 
   return {
     level: normalized,
+    boardVersion: `${normalized}-${Date.now()}`,
     info,
     rng,
     tiles,
@@ -288,47 +289,36 @@ export function getActiveTiles(state) {
   return state.tiles.filter((t) => t.state === "board");
 }
 
-function countUnblockedAfterRemoval(tileA, tileB, active) {
-  const remaining = active.filter((t) => t.id !== tileA.id && t.id !== tileB.id);
-  let freeCount = 0;
-  for (const t of remaining) {
-    if (isTileFree(t, remaining)) freeCount += 1;
-  }
-  return freeCount;
-}
-
 export function findValidMoves(state) {
   const active = getActiveTiles(state);
   const freeTiles = active.filter((t) => isTileFree(t, active));
   const pairs = [];
+  const bySymbol = new Map();
 
-  for (const trayTile of state.tray) {
-    const boardMatch = freeTiles.find((bt) => areTilesMatching(trayTile, bt));
-    if (boardMatch) pairs.push([trayTile, boardMatch]);
+  for (const tile of freeTiles) {
+    const key = getBaseSymbol(tile.symbol);
+    let list = bySymbol.get(key);
+    if (!list) {
+      list = [];
+      bySymbol.set(key, list);
+    }
+    list.push(tile);
   }
 
-  const boardPairs = [];
-  for (let i = 0; i < freeTiles.length; i++) {
-    for (let j = i + 1; j < freeTiles.length; j++) {
-      if (areTilesMatching(freeTiles[i], freeTiles[j])) {
-        boardPairs.push([freeTiles[i], freeTiles[j]]);
-      }
+  for (const trayTile of state.tray) {
+    const matches = bySymbol.get(getBaseSymbol(trayTile.symbol));
+    if (matches && matches.length > 0) {
+      pairs.push([trayTile, matches[0]]);
     }
   }
 
-  boardPairs.sort(
-    (a, b) =>
-      countUnblockedAfterRemoval(b[0], b[1], active) -
-      countUnblockedAfterRemoval(a[0], a[1], active)
-  );
-
-  for (const pair of boardPairs) {
-    const alreadyIncluded = pairs.some(
-      ([a, b]) =>
-        (a.id === pair[0].id && b.id === pair[1].id) ||
-        (a.id === pair[1].id && b.id === pair[0].id)
-    );
-    if (!alreadyIncluded) pairs.push(pair);
+  for (const list of bySymbol.values()) {
+    if (list.length >= 2) {
+      list.sort((a, b) => b.z - a.z);
+      for (let i = 0; i + 1 < list.length; i += 2) {
+        pairs.push([list[i], list[i + 1]]);
+      }
+    }
   }
 
   return pairs;
@@ -346,21 +336,18 @@ function findMatchingPairInTray(tray) {
 function findExtraBoardPairs(state, excludedIds, maxPairs = MAGNET_EXTRA_PAIRS) {
   const active = getActiveTiles(state).filter((t) => !excludedIds.has(t.id));
   const freeTiles = active.filter((t) => isTileFree(t, active));
-  const used = new Set(excludedIds);
+  const bySymbol = new Map();
   const pulled = [];
 
-  for (let i = 0; i < freeTiles.length && pulled.length < maxPairs; i++) {
-    const a = freeTiles[i];
-    if (used.has(a.id)) continue;
-    for (let j = i + 1; j < freeTiles.length; j++) {
-      const b = freeTiles[j];
-      if (used.has(b.id)) continue;
-      if (areTilesMatching(a, b)) {
-        used.add(a.id);
-        used.add(b.id);
-        pulled.push([a, b]);
-        break;
-      }
+  for (const tile of freeTiles) {
+    if (pulled.length >= maxPairs) break;
+    const key = getBaseSymbol(tile.symbol);
+    const prev = bySymbol.get(key);
+    if (prev) {
+      pulled.push([prev, tile]);
+      bySymbol.delete(key);
+    } else {
+      bySymbol.set(key, tile);
     }
   }
 
@@ -540,5 +527,6 @@ export function shuffleRemainingTiles(state) {
   });
 
   state.shufflesUsed += 1;
+  state.boardVersion = `${state.level}-${Date.now()}`;
   state.selectedId = null;
 }
