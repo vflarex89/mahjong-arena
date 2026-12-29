@@ -8,6 +8,7 @@ const STEP_X = 46;
 const STEP_Y = 60;
 const LAYER_OFFSET_X = 16;
 const LAYER_OFFSET_Y = 19;
+const DRAG_THRESHOLD_PX = 10;
 
 let currentScale = 1;
 let lastBoardSize = { width: 640, height: 480 };
@@ -249,6 +250,118 @@ export function renderTray(trayEl, state, hintIds = []) {
   trayEl.replaceChildren(frag);
 }
 
+function attachTileInteractions(el, tileId) {
+  let pointerId = null;
+  let startX = 0;
+  let startY = 0;
+  let isDragging = false;
+  let suppressNextClick = false;
+  let snapTimer = null;
+
+  function isOverTray(clientX, clientY) {
+    const trayEl = document.getElementById("selection-tray");
+    if (!trayEl) return false;
+    const r = trayEl.getBoundingClientRect();
+    const pad = 26;
+    return (
+      clientX >= r.left - pad &&
+      clientX <= r.right + pad &&
+      clientY >= r.top - pad &&
+      clientY <= r.bottom + pad
+    );
+  }
+
+  function setTrayHover(active) {
+    const trayEl = document.getElementById("selection-tray");
+    if (trayEl) trayEl.classList.toggle("drag-over", active);
+  }
+
+  function resetDrag(withSnap) {
+    setTrayHover(false);
+    el.classList.remove("tile-dragging");
+    if (withSnap) {
+      el.classList.add("tile-snapback");
+      el.style.transform = "";
+      clearTimeout(snapTimer);
+      snapTimer = setTimeout(() => {
+        el.classList.remove("tile-snapback");
+      }, 230);
+    } else {
+      el.classList.remove("tile-snapback");
+      el.style.transform = "";
+    }
+  }
+
+  el.addEventListener("pointerdown", (e) => {
+    if (el.disabled || el.classList.contains("gone")) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    pointerId = e.pointerId;
+    startX = e.clientX;
+    startY = e.clientY;
+    isDragging = false;
+    clearTimeout(snapTimer);
+    el.classList.remove("tile-snapback");
+    try {
+      el.setPointerCapture(pointerId);
+    } catch {}
+  });
+
+  el.addEventListener("pointermove", (e) => {
+    if (pointerId === null || e.pointerId !== pointerId) return;
+    const dx = e.clientX - startX;
+    const dy = e.clientY - startY;
+
+    if (!isDragging) {
+      if (Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
+      isDragging = true;
+      el.classList.add("tile-dragging");
+    }
+
+    const scale = currentScale || 1;
+    const tx = dx / scale;
+    const ty = dy / scale;
+    el.style.transform = `translate3d(${tx}px, ${ty}px, 0) scale(1.08)`;
+    setTrayHover(isOverTray(e.clientX, e.clientY));
+  });
+
+  function finishPointer(e, cancelled) {
+    if (pointerId === null || e.pointerId !== pointerId) return;
+    const wasDragging = isDragging;
+    pointerId = null;
+    isDragging = false;
+    try {
+      if (el.hasPointerCapture(e.pointerId)) {
+        el.releasePointerCapture(e.pointerId);
+      }
+    } catch {}
+
+    if (!wasDragging) return;
+
+    suppressNextClick = true;
+    setTimeout(() => {
+      suppressNextClick = false;
+    }, 60);
+
+    if (!cancelled && isOverTray(e.clientX, e.clientY)) {
+      resetDrag(false);
+      if (activeClickHandler) activeClickHandler(tileId);
+    } else {
+      resetDrag(true);
+    }
+  }
+
+  el.addEventListener("pointerup", (e) => finishPointer(e, false));
+  el.addEventListener("pointercancel", (e) => finishPointer(e, true));
+
+  el.addEventListener("click", (e) => {
+    if (suppressNextClick) {
+      e.preventDefault();
+      return;
+    }
+    if (activeClickHandler) activeClickHandler(tileId);
+  });
+}
+
 function buildBoardDom(boardEl, state, onTileSelect) {
   boardEl.innerHTML = "";
   tileNodesById = new Map();
@@ -311,9 +424,7 @@ function buildBoardDom(boardEl, state, onTileSelect) {
     el.style.left = `${leftPx}px`;
     el.style.top = `${topPx}px`;
     el.style.zIndex = String((tile.z + 1) * 1000 + Math.round(tile.y * 10) + Math.round(tile.x));
-    el.addEventListener("click", () => {
-      if (activeClickHandler) activeClickHandler(tile.id);
-    });
+    attachTileInteractions(el, tile.id);
 
     tileNodesById.set(tile.id, el);
     frag.appendChild(el);
@@ -342,7 +453,8 @@ export function renderBoard(boardEl, state, hintIds, onTileSelect) {
 
     if (tile.state !== "board") {
       el.classList.add("gone");
-      el.classList.remove("hint", "selected");
+      el.classList.remove("hint", "selected", "tile-dragging", "tile-snapback");
+      el.style.transform = "";
       el.disabled = true;
       continue;
     }

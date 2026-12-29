@@ -19,6 +19,14 @@
   background: rgba(10, 18, 15, 0.94);
   border: 1.5px solid rgba(244, 201, 93, 0.5);
   box-shadow: inset 0 2px 12px rgba(0, 0, 0, 0.65);
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.selection-tray.drag-over {
+  border-color: #ffe58f;
+  box-shadow:
+    inset 0 2px 12px rgba(0, 0, 0, 0.65),
+    0 0 24px rgba(244, 201, 93, 0.55);
 }
 
 .tray-slot {
@@ -107,13 +115,14 @@
   height: 100%;
   display: grid;
   place-items: center;
-  overflow: hidden;
+  overflow: visible;
   padding: 4px 8px;
 }
 
 .board-stage {
   position: relative;
   flex-shrink: 0;
+  overflow: visible;
 }
 
 .board {
@@ -134,7 +143,9 @@
   border-radius: 12px;
   cursor: pointer;
   overflow: hidden;
-  touch-action: manipulation;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
   box-shadow:
     -2px 3px 0 #cfc19b,
@@ -144,12 +155,27 @@
   will-change: transform, opacity;
 }
 
-.tile:hover:not(:disabled):not(.gone) {
+.tile:hover:not(:disabled):not(.gone):not(.tile-dragging) {
   transform: translate3d(0, -4px, 0) scale(1.03);
 }
 
-.tile:active:not(:disabled):not(.gone) {
-  transform: scale(0.93);
+.tile:active:not(:disabled):not(.gone):not(.tile-dragging) {
+  transform: scale(0.95);
+}
+
+.tile.tile-dragging {
+  z-index: 9999 !important;
+  cursor: grabbing !important;
+  transition: none !important;
+  box-shadow:
+    -3px 5px 0 #cfc19b,
+    -6px 9px 0 #1b694b,
+    0 20px 34px rgba(0, 0, 0, 0.65);
+}
+
+.tile.tile-snapback {
+  z-index: 9998 !important;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
 .tile.locked:not(.gone),
