@@ -868,11 +868,7 @@ body::after {
 }
 
 .tray-wrapper {
-  padding: 4px 12px 0;
-}
-
-.selection-tray {
-  max-height: 92px;
+  padding: 6px 12px 2px;
 }
 
 .arena-body {
@@ -883,7 +879,7 @@ body::after {
   display: flex;
   align-items: stretch;
   overflow: hidden;
-  padding: 4px 10px;
+  padding: 6px 12px;
 }
 
 .board-wrapper {
@@ -1437,8 +1433,8 @@ button:not(.tile):disabled {
 
 @media (max-width: 720px) {
   .topbar {
-    padding: 5px 8px;
-    gap: 4px;
+    padding: 5px 10px;
+    gap: 5px;
   }
 
   .brand-row {
@@ -1456,15 +1452,15 @@ button:not(.tile):disabled {
   }
 
   .menu-btn {
-    padding: 4px 9px;
+    padding: 4px 10px;
     font-size: 0.74rem;
   }
 
   .controls {
     width: 100%;
     justify-content: space-between;
-    gap: 5px;
-    font-size: 0.75rem;
+    gap: 6px;
+    font-size: 0.76rem;
   }
 
   .controls label {
@@ -1478,13 +1474,13 @@ button:not(.tile):disabled {
   }
 
   #btn-go {
-    padding: 4px 9px;
+    padding: 4px 10px;
     font-size: 0.75rem;
   }
 
   .badge {
-    padding: 2px 7px;
-    font-size: 0.68rem;
+    padding: 3px 8px;
+    font-size: 0.7rem;
   }
 
   .help-btn {
@@ -1496,14 +1492,14 @@ button:not(.tile):disabled {
   .stats {
     width: 100%;
     justify-content: space-between;
-    gap: 5px;
+    gap: 6px;
     font-size: 0.72rem;
   }
 
   .player-badge {
     padding: 2px 7px 2px 3px;
     font-size: 0.7rem;
-    max-width: 108px;
+    max-width: 110px;
   }
 
   .player-badge .player-name-text {
@@ -1513,42 +1509,62 @@ button:not(.tile):disabled {
   }
 
   .tray-wrapper {
-    padding: 3px 8px 0;
+    padding: 6px 10px 4px !important;
   }
 
   .selection-tray {
-    max-height: 64px !important;
-    min-height: 54px !important;
-    padding: 4px 6px !important;
-    gap: 6px !important;
+    width: min(312px, 92vw) !important;
+    min-height: 76px !important;
+    height: 76px !important;
+    max-height: 76px !important;
+    padding: 6px 10px !important;
+    gap: 8px !important;
+    margin: 0 auto !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+
+  .selection-tray .tray-slot,
+  .selection-tray .slot,
+  .selection-tray > * {
+    height: 62px !important;
+    width: 52px !important;
+    min-height: 62px !important;
+    max-height: 62px !important;
   }
 
   .arena-body {
     flex-direction: column;
-    padding: 2px 4px;
-    gap: 2px;
+    padding: 4px 6px 6px;
+    gap: 6px;
   }
 
   .score-tube-rail {
     flex: 0 0 auto;
     flex-direction: row;
     width: 100%;
-    padding: 1px 6px;
-    gap: 8px;
+    max-width: 340px;
+    margin: 0 auto;
+    padding: 2px 4px;
+    gap: 10px;
   }
 
   .score-tube-wrap {
     flex: 1 1 auto;
     max-height: none;
-    height: 12px;
+    height: 18px;
+    display: flex;
     flex-direction: column;
+    justify-content: center;
     gap: 0;
   }
 
   .score-tube {
     width: 100%;
-    height: 10px;
-    flex: 0 0 10px;
+    height: 16px;
+    flex: 0 0 16px;
+    border-width: 1.5px;
   }
 
   .score-tube-ticks {
@@ -1572,38 +1588,38 @@ button:not(.tile):disabled {
   }
 
   .score-tube-shine {
-    top: 2px;
-    bottom: auto;
-    left: 6px;
-    right: 6px;
-    width: auto;
-    height: 2px;
+    display: none;
   }
 
   .score-tube-number {
-    font-size: 0.78rem;
+    font-size: 0.84rem;
     min-width: 38px;
     text-align: right;
   }
 
   .board-wrapper {
-    align-items: flex-start;
-    padding-top: 2px;
+    flex: 1 1 auto;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
   }
 
   .board {
-    transform: scale(1.16);
-    transform-origin: top center;
+    margin: 0 auto !important;
+    transform-origin: center center !important;
+    scale: 1.24 !important;
   }
 
   .toolbar {
-    gap: 10px;
-    padding: 5px 10px max(7px, env(safe-area-inset-bottom));
+    gap: 14px;
+    padding: 6px 12px max(8px, env(safe-area-inset-bottom));
   }
 
   .icon-btn {
-    width: 42px;
-    height: 42px;
+    width: 46px;
+    height: 46px;
   }
 
   .avatar-grid {
