@@ -75,8 +75,8 @@ svg {
 }
 
 .avatar-mini {
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
   overflow: hidden;
   flex-shrink: 0;
@@ -85,8 +85,8 @@ svg {
 }
 
 .player-flag {
-  width: 21px;
-  height: 15px;
+  width: 19px;
+  height: 13px;
   border-radius: 3px;
   overflow: hidden;
   display: inline-flex;
@@ -318,58 +318,93 @@ svg {
   display: none;
 }
 
-.topbar,
-.toolbar {
+.topbar {
   flex-shrink: 0;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 7px 14px;
+  flex-direction: column;
+  gap: 6px;
+  padding: max(6px, env(safe-area-inset-top)) 12px 7px;
   background: var(--panel);
   border-bottom: 1.5px solid var(--border);
 }
 
-.toolbar {
-  justify-content: center;
-  gap: 14px;
-  padding-bottom: max(7px, env(safe-area-inset-bottom));
-  border-bottom: none;
-  border-top: 1.5px solid var(--border);
-}
-
-.brand-row {
+.topbar-row {
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
 }
 
-.brand {
+.topbar-level-pill {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font-size: 1.05rem;
-  font-weight: 800;
-  color: var(--accent);
-  text-transform: uppercase;
+  gap: 6px;
+  padding: 3px 6px 3px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(244, 201, 93, 0.32);
 }
 
-.brand-logo {
-  width: 34px;
-  height: 34px;
-  border-radius: 8px;
-  object-fit: cover;
+.topbar-level-pill label {
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: rgba(245, 243, 236, 0.78);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.topbar-level-pill input[type="number"] {
+  width: 44px;
+  padding: 2px 4px;
+  text-align: center;
+  border-radius: 6px;
+  border: 1px solid rgba(244, 201, 93, 0.25);
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--accent);
+  font-size: 0.84rem;
+  font-weight: 900;
+}
+
+.stats-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+  font-size: 0.78rem;
+  color: rgba(245, 243, 236, 0.82);
+}
+
+.stat-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.stat-item strong {
+  color: var(--accent);
+  font-weight: 900;
+}
+
+.toolbar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 7px 14px max(7px, env(safe-area-inset-bottom));
+  background: var(--panel);
+  border-top: 1.5px solid var(--border);
 }
 
 .menu-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   padding: 5px 10px;
   border-radius: 999px;
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 800;
   color: var(--accent);
   background: rgba(244, 201, 93, 0.12);
@@ -378,37 +413,32 @@ svg {
 }
 
 .menu-btn svg {
-  width: 15px;
-  height: 15px;
+  width: 14px;
+  height: 14px;
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
-}
-
-.controls,
-.stats {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.88rem;
-}
-
-.stats strong {
-  color: var(--accent);
 }
 
 .player-badge {
   display: none;
   align-items: center;
   gap: 6px;
-  padding: 3px 10px 3px 4px;
+  max-width: 135px;
+  padding: 2px 9px 2px 3px;
   border-radius: 999px;
   border: 1px solid rgba(244, 201, 93, 0.45);
   background: rgba(244, 201, 93, 0.12);
   color: var(--accent);
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 800;
   cursor: pointer;
+}
+
+.player-badge .player-name-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .player-badge.visible {
@@ -420,7 +450,7 @@ svg {
   height: 28px;
   padding: 0;
   border-radius: 999px;
-  font-size: 0.88rem;
+  font-size: 0.86rem;
   font-weight: 900;
   display: inline-flex;
   align-items: center;
@@ -428,24 +458,14 @@ svg {
   color: var(--accent);
 }
 
-input[type="number"],
-.username-input {
-  padding: 4px 8px;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  background: #1b120c;
-  color: var(--text);
-  font-weight: 700;
-}
-
-input[type="number"] {
-  width: 60px;
-}
-
 .username-input {
   width: 100%;
   padding: 10px 12px;
   border-radius: 10px;
+  border: 1px solid var(--border);
+  background: #1b120c;
+  color: var(--text);
+  font-weight: 700;
   font-size: 0.95rem;
   text-align: center;
   outline: none;
@@ -505,7 +525,7 @@ button:not(.tile):disabled {
 .badge {
   padding: 3px 9px;
   border-radius: 999px;
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   font-weight: 800;
   background: #2e7d32;
   color: #f0fdf4;
@@ -857,32 +877,18 @@ button:not(.tile):disabled {
 
 @media (max-width: 720px) {
   .topbar {
-    padding: 4px 8px;
-    gap: 4px;
+    padding: max(5px, env(safe-area-inset-top)) 8px 6px;
+    gap: 5px;
   }
 
-  .brand-row {
-    width: 100%;
-  }
-
-  .brand {
-    font-size: 0.88rem;
-  }
-
-  .brand-logo {
-    width: 24px;
-    height: 24px;
-  }
-
-  .controls,
-  .stats {
-    width: 100%;
-    justify-content: space-between;
+  .stats-group {
+    gap: 8px;
     font-size: 0.72rem;
   }
 
-  .controls label {
-    display: none;
+  .player-badge {
+    max-width: 112px;
+    font-size: 0.72rem;
   }
 
   .arena-body {

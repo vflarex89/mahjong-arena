@@ -660,11 +660,6 @@ function applyTranslations() {
   const dailyLabel = btnHomeDailyEl?.querySelector(".home-icon-label");
   if (dailyLabel) dailyLabel.textContent = t("daily");
 
-  const levelLbl = document.querySelector('label[for="level-input"]');
-  if (levelLbl) levelLbl.textContent = t("level");
-  const goBtn = document.getElementById("btn-go");
-  if (goBtn) goBtn.textContent = t("go");
-
   const pwaTitle = document.querySelector(".pwa-install-title");
   if (pwaTitle) pwaTitle.textContent = t("pwaTitle");
   const pwaDesc = document.getElementById("pwa-install-desc");
@@ -1934,7 +1929,19 @@ window.addEventListener("resize", () => {
   }
 });
 
-document.getElementById("btn-go").addEventListener("click", () => loadLevel(levelInputEl.value, false));
+if (levelInputEl) {
+  levelInputEl.addEventListener("change", () => {
+    loadLevel(levelInputEl.value, false);
+    levelInputEl.blur();
+  });
+  levelInputEl.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      loadLevel(levelInputEl.value, false);
+      levelInputEl.blur();
+    }
+  });
+}
+
 if (btnHelpEl) {
   btnHelpEl.addEventListener("click", () => startTour(true));
 }
