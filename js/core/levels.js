@@ -10,8 +10,76 @@ export const SYMBOLS = [
 const MIN_TILES = 30;
 const MAX_TILES = 100;
 
-function makeEvenInRange(value) {
-  const clamped = Math.max(MIN_TILES, Math.min(MAX_TILES, Math.round(value)));
+const DIFFICULTY_TIERS = [
+  {
+    cls: "easy",
+    label: "Facile",
+    minLevel: 1,
+    maxLevel: 5,
+    minTiles: 30,
+    maxTiles: 40,
+    cols: 5,
+    rows: 5,
+    layers: 3,
+    symbolCap: 12,
+    peelTopBias: 0.78
+  },
+  {
+    cls: "medium",
+    label: "Intermedio",
+    minLevel: 6,
+    maxLevel: 15,
+    minTiles: 42,
+    maxTiles: 56,
+    cols: 6,
+    rows: 6,
+    layers: 3,
+    symbolCap: 18,
+    peelTopBias: 0.62
+  },
+  {
+    cls: "hard",
+    label: "Difficile",
+    minLevel: 16,
+    maxLevel: 30,
+    minTiles: 58,
+    maxTiles: 74,
+    cols: 6,
+    rows: 7,
+    layers: 4,
+    symbolCap: 24,
+    peelTopBias: 0.48
+  },
+  {
+    cls: "super-hard",
+    label: "Super Difficile",
+    minLevel: 31,
+    maxLevel: 50,
+    minTiles: 76,
+    maxTiles: 88,
+    cols: 7,
+    rows: 7,
+    layers: 4,
+    symbolCap: 28,
+    peelTopBias: 0.36
+  },
+  {
+    cls: "extreme",
+    label: "Estremo",
+    minLevel: 51,
+    maxLevel: TOTAL_LEVELS,
+    minTiles: 90,
+    maxTiles: 100,
+    cols: 7,
+    rows: 7,
+    layers: 5,
+    symbolCap: 34,
+    peelTopBias: 0.25
+  }
+];
+
+function makeEvenInRange(value, min = MIN_TILES, max = MAX_TILES) {
+  const clamped = Math.max(min, Math.min(max, Math.round(value)));
   return clamped % 2 === 0 ? clamped : clamped - 1;
 }
 
@@ -25,34 +93,23 @@ function createRng(seed) {
 
 export function getLevelDifficulty(level) {
   const lvl = Math.max(1, Math.min(TOTAL_LEVELS, Math.floor(Number(level) || 1)));
-  if (lvl <= 15) {
-    return { cls: "easy", label: "Facile", symbolCap: 14, peelTopBias: 0.72 };
+  for (const tier of DIFFICULTY_TIERS) {
+    if (lvl >= tier.minLevel && lvl <= tier.maxLevel) {
+      return tier;
+    }
   }
-  if (lvl <= 35) {
-    return { cls: "medium", label: "Medio", symbolCap: 18, peelTopBias: 0.62 };
-  }
-  if (lvl <= 65) {
-    return { cls: "hard", label: "Difficile", symbolCap: 24, peelTopBias: 0.52 };
-  }
-  if (lvl <= 120) {
-    return { cls: "super-hard", label: "Molto difficile", symbolCap: 28, peelTopBias: 0.45 };
-  }
-  return { cls: "extreme", label: "Estremo", symbolCap: 34, peelTopBias: 0.38 };
+  return DIFFICULTY_TIERS[DIFFICULTY_TIERS.length - 1];
 }
 
-export function getLevelTileCount(level) {
+export function getLevelTileCount(level, tier = null, rng = null) {
   const lvl = Math.max(1, Math.min(TOTAL_LEVELS, Math.floor(Number(level) || 1)));
-  const progress = Math.min(1, (lvl - 1) / 149);
-  const curved = MIN_TILES + (MAX_TILES - MIN_TILES) * Math.pow(progress, 0.82);
-  return makeEvenInRange(curved);
-}
-
-function getMobileGridConfig(count, level) {
-  const shape = (level - 1) % 4;
-  if (count <= 44) return { cols: 5, rows: 5, layers: 3, shape };
-  if (count <= 64) return { cols: 6, rows: 6, layers: 3, shape };
-  if (count <= 84) return { cols: 6, rows: 7, layers: 4, shape };
-  return { cols: 7, rows: 7, layers: 5, shape };
+  const info = tier || getLevelDifficulty(lvl);
+  const randomFn = typeof rng === "function" ? rng : createRng(lvl * 3571 + 13);
+  const spanLevels = Math.max(1, Math.min(info.maxLevel, 80) - info.minLevel);
+  const progress = Math.min(1, Math.max(0, (lvl - info.minLevel) / spanLevels));
+  const base = info.minTiles + (info.maxTiles - info.minTiles) * progress;
+  const jitter = (randomFn() - 0.5) * 4;
+  return makeEvenInRange(base + jitter, info.minTiles, info.maxTiles);
 }
 
 function getLayerTargets(count, layers) {
@@ -94,12 +151,14 @@ function isInShape(col, row, cols, rows, shape) {
 
 export function generateLayout(level, customSeed = null) {
   const normalized = Math.max(1, Math.min(TOTAL_LEVELS, Math.floor(Number(level) || 1)));
-  const info = getLevelDifficulty(normalized);
-  const count = getLevelTileCount(normalized);
-  const { cols, rows, layers, shape } = getMobileGridConfig(count, normalized);
-  const targets = getLayerTargets(count, layers);
   const seed = customSeed !== null && customSeed !== undefined ? customSeed : normalized * 9973 + 17;
   const rng = createRng(seed);
+
+  const tier = getLevelDifficulty(normalized);
+  const count = getLevelTileCount(normalized, tier, rng);
+  const { cols, rows, layers } = tier;
+  const shape = Math.floor(rng() * 4);
+  const targets = getLayerTargets(count, layers);
 
   const coords = [];
   const used = new Set();
@@ -150,7 +209,12 @@ export function generateLayout(level, customSeed = null) {
 
   return {
     level: normalized,
-    info,
+    info: {
+      cls: tier.cls,
+      label: tier.label,
+      symbolCap: tier.symbolCap,
+      peelTopBias: tier.peelTopBias
+    },
     coords: coords.slice(0, count),
     rng
   };

@@ -365,6 +365,16 @@ const playerFriendCode = getOrCreateFriendCode();
 let socialState = { friends: [], incomingRequests: [], sentRequests: [] };
 let refreshFriendsModalFn = null;
 
+function calculateTimeBonus(totalTiles, elapsedSeconds) {
+  const pairs = Math.max(1, Math.floor(totalTiles / 2));
+  const parSeconds = pairs * 6;
+  const maxBonus = pairs * 40;
+  const sec = Math.max(0, Number(elapsedSeconds) || 0);
+  if (sec >= parSeconds) return 0;
+  const ratio = (parSeconds - sec) / parSeconds;
+  return Math.round(maxBonus * ratio);
+}
+
 function clearSavedSessionPause() {
   pausedAtMs = 0;
   try {
@@ -1682,6 +1692,11 @@ function syncUI(status = "ok") {
     timerId = null;
     clearSavedSessionPause();
     clearHintRings();
+
+    const timeBonus = calculateTimeBonus(totalLevelTiles, timerSeconds);
+    levelScore += timeBonus;
+    scoreEl.textContent = String(levelScore);
+
     const rewardPower = grantCompletionReward();
     const rewardLabel = t(rewardPower) || POWER_LABELS[rewardPower] || rewardPower;
     const diffLabel = translateDifficulty(state.info.cls || state.info.label);
@@ -1695,11 +1710,13 @@ function syncUI(status = "ok") {
     const nextLevel = Math.min(TOTAL_LEVELS, state.level + 1);
     pushProfileToCloud(nextLevel);
 
+    const timeMsg = `Tempo: ${formatTime(timerSeconds)} · Bonus velocità: +${timeBonus} pt`;
+
     showModal(modalRootEl, {
       variant: "victory",
       badgeText: `${t("completed")} · ${diffLabel}`,
       title: playerName ? t("victoryTitleNamed", { name: playerName }) : t("victoryTitle"),
-      message: t("rewardUnlocked", { r: rewardLabel }),
+      message: `${timeMsg} · ${t("rewardUnlocked", { r: rewardLabel })}`,
       scoreCounter: {
         label: t("scoreLabel"),
         value: levelScore
