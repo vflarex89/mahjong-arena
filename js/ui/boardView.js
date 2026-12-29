@@ -16,6 +16,8 @@ let hintOverlayTimerId = null;
 let renderedBoardVersion = null;
 let tileNodesById = new Map();
 let activeClickHandler = null;
+let activeCalloutEl = null;
+let activeCalloutTimer = null;
 
 const POWER_ICON_PATHS = {
   hint: "M9 18h6M10 21h4M12 3a6 6 0 0 0-3.7 10.7c.7.6 1.2 1.5 1.4 2.3h4.6c.2-.8.7-1.7 1.4-2.3A6 6 0 0 0 12 3Z",
@@ -25,15 +27,11 @@ const POWER_ICON_PATHS = {
 };
 
 const PRAISE_PALETTES = [
-  { bgA: "#ffe58f", bgB: "#ff9f1c", text: "#141815", glow: "rgba(255, 159, 28, 0.72)" },
-  { bgA: "#72efdd", bgB: "#00bbf9", text: "#071a21", glow: "rgba(0, 187, 249, 0.72)" },
-  { bgA: "#ff99c8", bgB: "#f15bb5", text: "#1f0816", glow: "rgba(241, 91, 181, 0.72)" },
-  { bgA: "#b8f2e6", bgB: "#2ec4b6", text: "#071f1c", glow: "rgba(46, 196, 182, 0.72)" }
+  { bgA: "#ffe58f", bgB: "#ff9f1c", text: "#141815" },
+  { bgA: "#72efdd", bgB: "#00bbf9", text: "#071a21" },
+  { bgA: "#ff99c8", bgB: "#f15bb5", text: "#1f0816" },
+  { bgA: "#b8f2e6", bgB: "#2ec4b6", text: "#071f1c" }
 ];
-
-function randRange(min, max) {
-  return min + Math.random() * (max - min);
-}
 
 export function spawnMagnetEffect(boardEl, trayEl, magnetIds = []) {
   const idSet = new Set(magnetIds);
@@ -41,22 +39,19 @@ export function spawnMagnetEffect(boardEl, trayEl, magnetIds = []) {
     idSet.has(btn.dataset.tileId)
   );
 
-  buttons.forEach((btn, idx) => {
+  for (const btn of buttons) {
     const r = btn.getBoundingClientRect();
-    if (r.width <= 0 || r.height <= 0) return;
+    if (r.width <= 0 || r.height <= 0) continue;
 
     const ring = document.createElement("div");
     ring.className = "wand-hit-ring";
     ring.style.left = `${Math.round(r.left + r.width * 0.5)}px`;
     ring.style.top = `${Math.round(r.top + r.height * 0.5)}px`;
-    ring.style.width = `${Math.round(r.width + 10)}px`;
-    ring.style.height = `${Math.round(r.height + 10)}px`;
-    ring.style.setProperty("--wand-delay", `${Math.min(180, idx * 45)}ms`);
-    ring.style.setProperty("--wand-delay-dur", "0.38s");
-
+    ring.style.width = `${Math.round(r.width + 8)}px`;
+    ring.style.height = `${Math.round(r.height + 8)}px`;
     document.body.appendChild(ring);
-    ring.addEventListener("animationend", () => ring.remove(), { once: true });
-  });
+    setTimeout(() => ring.remove(), 360);
+  }
 }
 
 export function clearHintRings() {
@@ -79,14 +74,14 @@ export function spawnHintRings(boardEl, hintIds, trayEl = null) {
 
     const ring = document.createElement("div");
     ring.className = "hint-ring";
-    ring.style.left = `${Math.round(r.left - 5)}px`;
-    ring.style.top = `${Math.round(r.top - 5)}px`;
-    ring.style.width = `${Math.round(r.width + 10)}px`;
-    ring.style.height = `${Math.round(r.height + 10)}px`;
+    ring.style.left = `${Math.round(r.left - 4)}px`;
+    ring.style.top = `${Math.round(r.top - 4)}px`;
+    ring.style.width = `${Math.round(r.width + 8)}px`;
+    ring.style.height = `${Math.round(r.height + 8)}px`;
     document.body.appendChild(ring);
   }
 
-  hintOverlayTimerId = setTimeout(() => clearHintRings(), 3500);
+  hintOverlayTimerId = setTimeout(() => clearHintRings(), 2800);
 }
 
 export function spawnRewardFlyby(power) {
@@ -97,44 +92,45 @@ export function spawnRewardFlyby(power) {
   const coin = document.createElement("div");
   coin.className = "reward-coin";
 
-  const front = document.createElement("div");
-  front.className = "reward-coin-face reward-coin-front";
   const svg = document.createElementNS(svgNS, "svg");
   svg.setAttribute("viewBox", "0 0 24 24");
   const path = document.createElementNS(svgNS, "path");
   path.setAttribute("d", POWER_ICON_PATHS[power] || POWER_ICON_PATHS.hint);
   svg.appendChild(path);
-  front.appendChild(svg);
-
-  const back = document.createElement("div");
-  back.className = "reward-coin-face reward-coin-back";
-  back.textContent = "+1";
-
-  coin.append(front, back);
+  coin.appendChild(svg);
   wrap.appendChild(coin);
 
   document.body.appendChild(wrap);
-  wrap.addEventListener("animationend", () => wrap.remove(), { once: true });
+  setTimeout(() => wrap.remove(), 800);
 }
 
 export function spawnMatchCallout(anchorEl, label) {
+  clearTimeout(activeCalloutTimer);
+  if (activeCalloutEl) {
+    activeCalloutEl.remove();
+    activeCalloutEl = null;
+  }
+
   const rect = anchorEl.getBoundingClientRect();
   const pal = PRAISE_PALETTES[Math.floor(Math.random() * PRAISE_PALETTES.length)];
-  const cx = Math.min(window.innerWidth * 0.78, Math.max(window.innerWidth * 0.22, rect.left + rect.width * 0.5));
-  const cy = Math.min(window.innerHeight * 0.42, Math.max(110, rect.bottom + 36));
+  const cx = Math.round(window.innerWidth * 0.5);
+  const cy = Math.round(Math.min(window.innerHeight * 0.4, Math.max(100, rect.bottom + 24)));
 
   const el = document.createElement("div");
   el.className = "match-callout";
   el.textContent = label;
-  el.style.setProperty("--callout-x", `${Math.round(cx)}px`);
-  el.style.setProperty("--callout-y", `${Math.round(cy)}px`);
+  el.style.setProperty("--callout-x", `${cx}px`);
+  el.style.setProperty("--callout-y", `${cy}px`);
   el.style.setProperty("--callout-bg-a", pal.bgA);
   el.style.setProperty("--callout-bg-b", pal.bgB);
   el.style.setProperty("--callout-text", pal.text);
-  el.style.setProperty("--callout-glow", pal.glow);
 
   document.body.appendChild(el);
-  el.addEventListener("animationend", () => el.remove(), { once: true });
+  activeCalloutEl = el;
+  activeCalloutTimer = setTimeout(() => {
+    el.remove();
+    if (activeCalloutEl === el) activeCalloutEl = null;
+  }, 580);
 }
 
 function ensureStage(boardEl) {
@@ -177,25 +173,11 @@ export function refitBoard(boardEl) {
 
 export function spawnShuffleTrails() {}
 
-export function applyProgressiveShuffleWave(boardEl, reverse = false) {
-  const tiles = Array.from(boardEl.querySelectorAll(".tile"));
-  if (tiles.length === 0) return 460;
-
-  const rects = tiles.map((el) => ({ el, left: parseFloat(el.style.left) || 0 }));
-  const minLeft = Math.min(...rects.map((r) => r.left));
-  const spanLeft = Math.max(1, Math.max(...rects.map((r) => r.left)) - minLeft);
-  const sweepSpanMs = 260;
-
-  for (const { el, left } of rects) {
-    const norm = (left - minLeft) / spanLeft;
-    const progress = reverse ? 1 - norm : norm;
-    el.style.setProperty("--shuffle-delay", `${Math.round(progress * sweepSpanMs)}ms`);
-  }
-
+export function applyProgressiveShuffleWave(boardEl) {
   boardEl.classList.remove("shuffling");
   void boardEl.offsetWidth;
   boardEl.classList.add("shuffling");
-  return sweepSpanMs + 440;
+  return 260;
 }
 
 export function renderTray(trayEl, state, hintIds = []) {
@@ -229,7 +211,6 @@ function buildBoardDom(boardEl, state, onTileSelect) {
   tileNodesById = new Map();
   activeClickHandler = onTileSelect;
 
-  const active = getActiveTiles(state);
   const styleIdx = getTileStyleIndex(state.level);
 
   let minLeft = Infinity;

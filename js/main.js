@@ -43,11 +43,11 @@ import {
 } from "./ui/boardView.js";
 import { showModal, hideModal } from "./ui/modals.js";
 
-const MATCH_FADE_MS = 260;
+const MATCH_FADE_MS = 90;
 const COMBO_WINDOW_MS = 3200;
 const TABLE_THEME_COUNT = 6;
 const PROGRESS_TICKS = [0, 25, 50, 75, 100];
-const SPLASH_DURATION_MS = 1200;
+const SPLASH_DURATION_MS = 700;
 const PAUSE_TIMEOUT_MS = 15 * 60 * 1000;
 const SESSION_PAUSE_STORAGE_KEY = "mahjong_arena_paused_session";
 const TUTORIAL_STORAGE_KEY = "mahjong_arena_tutorial_done";
@@ -1272,7 +1272,7 @@ function enterGameFromHome() {
   clearSavedSessionPause();
   isPausedByBackground = false;
   loadLevel(getLastLevel(), false);
-  setTimeout(() => startTour(false), 380);
+  setTimeout(() => startTour(false), 300);
 }
 
 function initHomeScreen() {
@@ -1497,8 +1497,8 @@ function runSplashScreen(onDone) {
           splashEl.remove();
           resumeOrExpirePausedMatch();
           if (typeof onDone === "function") onDone();
-        }, 420);
-      }, 160);
+        }, 300);
+      }, 100);
     }
   }
 
@@ -1592,7 +1592,7 @@ function bumpScore() {
   clearTimeout(scoreBumpTimeoutId);
   scoreBumpTimeoutId = setTimeout(() => {
     scoreEl.classList.remove("bump");
-  }, 180);
+  }, 140);
 }
 
 function syncChargesUI() {
@@ -1740,9 +1740,7 @@ function handleTileSelect(tileId) {
     triggerMatchPraise(result.pair, result.bonus);
     syncUI("ok");
     if (Array.isArray(result.magnetIds) && result.magnetIds.length > 0) {
-      requestAnimationFrame(() => {
-        spawnMagnetEffect(boardEl, trayEl, result.magnetIds, state.tiles);
-      });
+      spawnMagnetEffect(boardEl, trayEl, result.magnetIds, state.tiles);
     }
     clearTimeout(matchTimeoutId);
     clearTimeout(matchWatchdogId);
@@ -1757,7 +1755,7 @@ function handleTileSelect(tileId) {
         const finalResult = finalizeMatch(state);
         syncUI(finalResult.status);
       }
-    }, MATCH_FADE_MS + 700);
+    }, MATCH_FADE_MS + 400);
 
     if (matchedTourMove && tourState) {
       tourState.expectedTileId = null;
@@ -1765,7 +1763,7 @@ function handleTileSelect(tileId) {
         if (!tourState) return;
         tourState.stepIndex = 2;
         tourState.renderStep();
-      }, MATCH_FADE_MS + 120);
+      }, MATCH_FADE_MS + 80);
     }
     return;
   }
@@ -1911,125 +1909,6 @@ function initPwaInstall() {
   }
 }
 
-function initTileDrag() {
-  if (!boardEl) return;
-
-  let activeTile = null;
-  let pointerId = null;
-  let startX = 0;
-  let startY = 0;
-  let scaleX = 1;
-  let scaleY = 1;
-  let isDragging = false;
-  let holdTimer = null;
-  let suppressClick = false;
-
-  function activateDrag() {
-    if (!activeTile || isDragging) return;
-    isDragging = true;
-    activeTile.classList.remove("tile-snapback");
-    activeTile.classList.add("tile-dragging");
-  }
-
-  function finishDrag(e, canceled = false) {
-    clearTimeout(holdTimer);
-    if (!activeTile || (e && e.pointerId !== pointerId)) return;
-
-    const tile = activeTile;
-    const wasDragging = isDragging;
-    activeTile = null;
-    pointerId = null;
-    isDragging = false;
-
-    if (!wasDragging) return;
-
-    suppressClick = true;
-    setTimeout(() => {
-      suppressClick = false;
-    }, 120);
-
-    tile.classList.remove("tile-dragging");
-
-    let droppedOnTray = false;
-    if (!canceled && e && trayEl) {
-      const r = trayEl.getBoundingClientRect();
-      droppedOnTray =
-        e.clientX >= r.left &&
-        e.clientX <= r.right &&
-        e.clientY >= r.top &&
-        e.clientY <= r.bottom;
-    }
-
-    if (droppedOnTray) {
-      tile.style.translate = "";
-      suppressClick = false;
-      tile.click();
-      return;
-    }
-
-    tile.classList.add("tile-snapback");
-    tile.style.translate = "";
-    setTimeout(() => {
-      tile.classList.remove("tile-snapback");
-    }, 240);
-  }
-
-  boardEl.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0 || !state || state.isResolvingMatch) return;
-    const tileEl = e.target.closest(".tile");
-    if (
-      !tileEl ||
-      tileEl.disabled ||
-      tileEl.classList.contains("blocked") ||
-      tileEl.classList.contains("disabled")
-    ) {
-      return;
-    }
-
-    const rect = boardEl.getBoundingClientRect();
-    scaleX = boardEl.offsetWidth ? rect.width / boardEl.offsetWidth : 1;
-    scaleY = boardEl.offsetHeight ? rect.height / boardEl.offsetHeight : 1;
-
-    activeTile = tileEl;
-    pointerId = e.pointerId;
-    startX = e.clientX;
-    startY = e.clientY;
-    isDragging = false;
-
-    clearTimeout(holdTimer);
-    holdTimer = setTimeout(activateDrag, 160);
-  });
-
-  window.addEventListener("pointermove", (e) => {
-    if (!activeTile || e.pointerId !== pointerId) return;
-    const rawDx = e.clientX - startX;
-    const rawDy = e.clientY - startY;
-
-    if (!isDragging && Math.hypot(rawDx, rawDy) > 8) {
-      clearTimeout(holdTimer);
-      activateDrag();
-    }
-
-    if (isDragging) {
-      activeTile.style.translate = `${rawDx / scaleX}px ${rawDy / scaleY}px`;
-    }
-  });
-
-  window.addEventListener("pointerup", (e) => finishDrag(e, false));
-  window.addEventListener("pointercancel", (e) => finishDrag(e, true));
-
-  boardEl.addEventListener(
-    "click",
-    (e) => {
-      if (suppressClick) {
-        e.preventDefault();
-        e.stopPropagation();
-      }
-    },
-    true
-  );
-}
-
 window.addEventListener("resize", () => {
   clearHintRings();
   if (state) refitBoard(boardEl);
@@ -2077,7 +1956,6 @@ btnHintEl.addEventListener("click", () => {
 
 initSessionPauseLifecycle();
 initPwaInstall();
-initTileDrag();
 initProgressTicks();
 initHomeScreen();
 runSplashScreen();
