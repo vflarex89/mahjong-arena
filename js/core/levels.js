@@ -1,292 +1,167 @@
-import { mulberry32 } from "./rng.js";
-
 export const TOTAL_LEVELS = 1000;
 
-export const SYMBOLS = [
-  "🀇", "🀈", "🀉", "🀊", "🀋", "🀌", "🀍", "🀎", "🀏",
-  "🀙", "🀚", "🀛", "🀜", "🀝", "🀞", "🀟", "🀠", "🀡",
-  "🀐", "🀑", "🀒", "🀓", "🀔", "🀕", "🀖", "🀗", "🀘",
-  "🀀", "🀁", "🀂", "🀃", "🀄", "🀅", "🀆",
-  "🀢", "🀣", "🀤", "🀥", "🀦", "🀧", "🀨", "🀩"
-];
+const MIN_TILES = 30;
+const MAX_TILES = 100;
 
-export const DIFFICULTY_TIERS = [
-  {
-    key: "easy",
-    label: "Facile",
-    cls: "easy",
-    rank: 1,
-    layers: 3,
-    spanX: 12,
-    spanY: 6,
-    minTiles: 50,
-    symbolCap: 12,
-    peelTopBias: 0.85
-  },
-  {
-    key: "medium",
-    label: "Intermedio",
-    cls: "medium",
-    rank: 2,
-    layers: 3,
-    spanX: 14,
-    spanY: 8,
-    minTiles: 68,
-    symbolCap: 16,
-    peelTopBias: 0.65
-  },
-  {
-    key: "hard",
-    label: "Difficile",
-    cls: "hard",
-    rank: 3,
-    layers: 4,
-    spanX: 16,
-    spanY: 8,
-    minTiles: 88,
-    symbolCap: 22,
-    peelTopBias: 0.48
-  },
-  {
-    key: "super-hard",
-    label: "Super difficile",
-    cls: "super-hard",
-    rank: 4,
-    layers: 4,
-    spanX: 18,
-    spanY: 10,
-    minTiles: 112,
-    symbolCap: 30,
-    peelTopBias: 0.30
-  },
-  {
-    key: "extreme",
-    label: "Estremo",
-    cls: "extreme",
-    rank: 5,
-    layers: 5,
-    spanX: 20,
-    spanY: 10,
-    minTiles: 140,
-    symbolCap: 42,
-    peelTopBias: 0.15
+function makeEvenInRange(value) {
+  const clamped = Math.max(MIN_TILES, Math.min(MAX_TILES, Math.round(value)));
+  return clamped % 2 === 0 ? clamped : clamped - 1;
+}
+
+function createRng(seed) {
+  let s = (Math.abs(Number(seed) || 1) * 1664525 + 1013904223) >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 0xffffffff;
+  };
+}
+
+export function getLevelDifficulty(level) {
+  const lvl = Math.max(1, Math.min(TOTAL_LEVELS, Math.floor(Number(level) || 1)));
+  if (lvl <= 15) return { cls: "easy", label: "Facile" };
+  if (lvl <= 35) return { cls: "medium", label: "Medio" };
+  if (lvl <= 65) return { cls: "hard", label: "Difficile" };
+  if (lvl <= 120) return { cls: "super-hard", label: "Molto difficile" };
+  return { cls: "extreme", label: "Estremo" };
+}
+
+export function getLevelTileCount(level) {
+  const lvl = Math.max(1, Math.min(TOTAL_LEVELS, Math.floor(Number(level) || 1)));
+  const progress = Math.min(1, (lvl - 1) / 149);
+  const curved = MIN_TILES + (MAX_TILES - MIN_TILES) * Math.pow(progress, 0.82);
+  return makeEvenInRange(curved);
+}
+
+function getMobileGridConfig(count, level) {
+  const shapeIndex = (level - 1) % 4;
+  if (count <= 44) {
+    return { cols: 6, rows: 5, layers: 2, shape: shapeIndex };
   }
-];
-
-const SHAPE_COUNT = 12;
-
-export function normalizeLevel(level) {
-  const n = Number(level);
-  if (!Number.isFinite(n)) return 1;
-  return Math.max(1, Math.min(TOTAL_LEVELS, Math.floor(n)));
-}
-
-export function getDifficultyInfo(level, rng = null) {
-  const normalized = normalizeLevel(level);
-  const roll =
-    typeof rng === "function"
-      ? rng()
-      : mulberry32((normalized * 1103515245) >>> 0)();
-  const idx = Math.min(
-    DIFFICULTY_TIERS.length - 1,
-    Math.floor(roll * DIFFICULTY_TIERS.length)
-  );
-  return DIFFICULTY_TIERS[idx];
-}
-
-function addCell(map, x, y, z) {
-  const key = `${x},${y},${z}`;
-  if (!map.has(key)) {
-    map.set(key, { x, y, z });
+  if (count <= 64) {
+    return { cols: 6, rows: 7, layers: 3, shape: shapeIndex };
   }
-}
-
-function buildRange(minVal, maxVal) {
-  const arr = [];
-  for (let v = minVal; v <= maxVal; v += 2) arr.push(v);
-  return arr;
-}
-
-function isInsideSolidShape(shapeIndex, nx, ny) {
-  const ax = Math.abs(nx);
-  const ay = Math.abs(ny);
-
-  switch (shapeIndex % SHAPE_COUNT) {
-    case 0:
-      return ax * ax * 0.85 + ay * ay <= 1.08 || (ay <= 0.25 && ax <= 1.05);
-
-    case 1:
-      return ax + ay <= 1.24;
-
-    case 2:
-      return ax <= 0.44 || ay <= 0.46;
-
-    case 3:
-      return ax <= 0.32 + ay * 0.72;
-
-    case 4:
-      return ay <= 0.32 + ax * 0.72;
-
-    case 5: {
-      const hy = -ny;
-      const hx = nx;
-      const eq = Math.pow(hx * hx + hy * hy - 0.72, 3) - hx * hx * Math.pow(hy, 3);
-      return eq <= 0.08 || (ax <= 0.35 && ay <= 0.35);
-    }
-
-    case 6:
-      return ay <= 0.72 || ax >= 0.48 || ax <= 0.22;
-
-    case 7:
-      return ax <= 0.48 + (ny + 1) * 0.36;
-
-    case 8:
-      return ny >= -0.15 || ax <= 0.24 || ax >= 0.62;
-
-    case 9:
-      return ay <= 0.92 && ax * 0.86 + ay * 0.5 <= 1.02;
-
-    case 10:
-      return ny <= 0.1 ? ax <= 0.92 : ax <= 0.92 - (ny - 0.1) * 0.78;
-
-    case 11:
-    default:
-      return Math.pow(ax, 0.72) + Math.pow(ay, 0.72) <= 1.18;
+  if (count <= 84) {
+    return { cols: 7, rows: 7, layers: 4, shape: shapeIndex };
   }
+  return { cols: 7, rows: 8, layers: 5, shape: shapeIndex };
 }
 
-function generateSolidShape(shapeIndex, maxX, maxY, targetLayers) {
-  const cells = new Map();
-  const centerX = maxX / 2;
-  const centerY = maxY / 2;
-  const baseRows = buildRange(0, maxY);
-  const baseCols = buildRange(0, maxX);
+function isInShape(col, row, cols, rows, shape) {
+  const cx = (cols - 1) / 2;
+  const cy = (rows - 1) / 2;
+  const dx = Math.abs(col - cx) / Math.max(1, cx);
+  const dy = Math.abs(row - cy) / Math.max(1, cy);
 
-  for (const y of baseRows) {
-    for (const x of baseCols) {
-      const nx = (x - centerX) / Math.max(1, centerX);
-      const ny = (y - centerY) / Math.max(1, centerY);
-      if (isInsideSolidShape(shapeIndex, nx, ny)) {
-        addCell(cells, x, y, 0);
+  if (shape === 1) {
+    return dx + dy <= 1.38;
+  }
+  if (shape === 2) {
+    const isCorner = (col === 0 || col === cols - 1) && (row === 0 || row === rows - 1);
+    return !isCorner;
+  }
+  if (shape === 3) {
+    const midGap = Math.abs(row - cy) < 0.45 && (col === 0 || col === cols - 1);
+    return !midGap;
+  }
+  return true;
+}
+
+export function buildLevelLayout(level, seed = 1) {
+  const count = getLevelTileCount(level);
+  const { cols, rows, layers, shape } = getMobileGridConfig(count, level);
+  const rand = createRng(seed + level * 7919);
+
+  const slots = [];
+  const used = new Set();
+
+  for (let z = 0; z < layers; z++) {
+    const insetX = Math.min(Math.floor(z / 2), Math.floor((cols - 2) / 2));
+    const insetY = Math.min(Math.floor((z + 1) / 2), Math.floor((rows - 2) / 2));
+    const layerCoords = [];
+
+    for (let r = insetY; r < rows - insetY; r++) {
+      for (let c = insetX; c < cols - insetX; c++) {
+        if (z === 0 && !isInShape(c, r, cols, rows, shape)) continue;
+        const x = c * 2;
+        const y = r * 2;
+        const key = `${x},${y},${z}`;
+        if (!used.has(key)) {
+          layerCoords.push({ x, y, z, key });
+        }
       }
     }
+
+    for (let i = layerCoords.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [layerCoords[i], layerCoords[j]] = [layerCoords[j], layerCoords[i]];
+    }
+
+    for (const coord of layerCoords) {
+      if (slots.length >= count) break;
+      used.add(coord.key);
+      slots.push({ x: coord.x, y: coord.y, z: coord.z });
+    }
+
+    if (slots.length >= count) break;
   }
 
-  for (let z = 1; z < targetLayers; z++) {
-    const shrinkY = Math.min(Math.floor(maxY / 2) - 1, Math.floor((z + 1) / 2) * 2);
-    const shrinkX = Math.min(Math.floor(maxX / 2) - 1, shrinkY * 2);
-    const minX = shrinkX;
-    const endX = maxX - shrinkX;
-    const minY = shrinkY;
-    const endY = maxY - shrinkY;
-
-    if (minX > endX || minY > endY) continue;
-
-    const halfSpanX = Math.max(1, (endX - minX) / 2);
-    const halfSpanY = Math.max(1, (endY - minY) / 2);
-    const offsetX = z % 2 === 1 ? 1 : 0;
-
-    for (let y = minY; y <= endY; y += 2) {
-      for (let x = minX; x <= endX; x += 2) {
-        const nx = (x - centerX) / halfSpanX;
-        const ny = (y - centerY) / halfSpanY;
-        if (isInsideSolidShape(shapeIndex, nx, ny)) {
-          addCell(cells, x + offsetX, y, z);
+  for (let z = 0; slots.length < count && z < layers + 2; z++) {
+    for (let r = 0; r < rows && slots.length < count; r++) {
+      for (let c = 0; c < cols && slots.length < count; c++) {
+        const x = c * 2;
+        const y = r * 2;
+        const key = `${x},${y},${z}`;
+        if (!used.has(key)) {
+          used.add(key);
+          slots.push({ x, y, z });
         }
       }
     }
   }
 
-  const list = Array.from(cells.values()).sort(
-    (a, b) => a.z - b.z || a.y - b.y || a.x - b.x
-  );
-
-  if (list.length % 2 === 1) {
-    list.pop();
-  }
-
-  return list;
-}
-
-function buildShapeCoords(shapeIndex, tier) {
-  const minTiles = Math.max(50, tier.minTiles || 50);
-  let curX = tier.spanX;
-  let curY = tier.spanY;
-  let curLayers = Math.max(3, tier.layers);
-
-  let list = generateSolidShape(shapeIndex, curX, curY, curLayers);
-  let guard = 0;
-
-  while (list.length < minTiles && guard < 8) {
-    curX += 2;
-    curY += 2;
-    if (guard % 2 === 1) curLayers += 1;
-    list = generateSolidShape(shapeIndex, curX, curY, curLayers);
-    guard += 1;
-  }
-
-  return list;
-}
-
-export function generateLayout(level, customSeed = null) {
-  const normalized = normalizeLevel(level);
-  const baseSeed =
-    customSeed && Number(customSeed) > 0
-      ? (Number(customSeed) >>> 0)
-      : ((normalized * 2654435761) >>> 0);
-  const rng = mulberry32(baseSeed);
-  const info = getDifficultyInfo(normalized, rng);
-
-  const shapeIndex = (normalized - 1) % SHAPE_COUNT;
-  const coords = buildShapeCoords(shapeIndex, info);
-
-  return {
-    level: normalized,
-    info,
-    coords,
-    rng
-  };
-}
-
-function sameCoordIdentity(a, b) {
-  if (a === b) return true;
-  if (a.id && b.id && a.id === b.id) return true;
-  if (a.idx !== undefined && b.idx !== undefined && a.idx === b.idx) return true;
-  return false;
+  return slots.slice(0, count).map((pos, i) => ({
+    id: `L${level}-T${i}`,
+    x: pos.x,
+    y: pos.y,
+    z: pos.z,
+    symbol: "",
+    state: "board",
+    isBonus: false
+  }));
 }
 
 export function isTileFree(tile, activeTiles) {
-  const x = Number(tile.x) || 0;
-  const y = Number(tile.y) || 0;
-  const z = Number(tile.z) || 0;
+  if (!tile || tile.state !== "board") return false;
 
-  for (const other of activeTiles) {
-    if (sameCoordIdentity(tile, other)) continue;
-    const oz = Number(other.z) || 0;
-    if (oz <= z) continue;
-    const ox = Number(other.x) || 0;
-    const oy = Number(other.y) || 0;
-    if (Math.abs(ox - x) < 1.65 && Math.abs(oy - y) < 1.55) {
-      return false;
-    }
-  }
+  const hasCoverAbove = activeTiles.some(
+    (other) =>
+      other.id !== tile.id &&
+      other.state === "board" &&
+      other.z > tile.z &&
+      Math.abs(other.x - tile.x) < 1.8 &&
+      Math.abs(other.y - tile.y) < 1.8
+  );
+  if (hasCoverAbove) return false;
 
-  let hasLeft = false;
-  let hasRight = false;
+  const blockedLeft = activeTiles.some(
+    (other) =>
+      other.id !== tile.id &&
+      other.state === "board" &&
+      other.z === tile.z &&
+      Math.abs(other.y - tile.y) < 1.4 &&
+      other.x < tile.x &&
+      tile.x - other.x < 2.1
+  );
 
-  for (const other of activeTiles) {
-    if (sameCoordIdentity(tile, other)) continue;
-    const oz = Number(other.z) || 0;
-    if (oz !== z) continue;
-    const ox = Number(other.x) || 0;
-    const oy = Number(other.y) || 0;
-    if (Math.abs(oy - y) >= 1.2) continue;
+  const blockedRight = activeTiles.some(
+    (other) =>
+      other.id !== tile.id &&
+      other.state === "board" &&
+      other.z === tile.z &&
+      Math.abs(other.y - tile.y) < 1.4 &&
+      other.x > tile.x &&
+      other.x - tile.x < 2.1
+  );
 
-    const dx = ox - x;
-    if (dx < 0 && Math.abs(dx) <= 2.0) hasLeft = true;
-    if (dx > 0 && dx <= 2.0) hasRight = true;
-    if (hasLeft && hasRight) return false;
-  }
-
-  return true;
+  return !(blockedLeft && blockedRight);
 }
