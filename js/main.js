@@ -48,6 +48,8 @@ const COMBO_WINDOW_MS = 3200;
 const TABLE_THEME_COUNT = 6;
 const PROGRESS_TICKS = [0, 25, 50, 75, 100];
 const SPLASH_DURATION_MS = 1200;
+const PAUSE_TIMEOUT_MS = 15 * 60 * 1000;
+const SESSION_PAUSE_STORAGE_KEY = "mahjong_arena_paused_session";
 const TUTORIAL_STORAGE_KEY = "mahjong_arena_tutorial_done";
 const USERNAME_STORAGE_KEY = "mahjong_arena_username";
 const AVATAR_STORAGE_KEY = "mahjong_arena_avatar";
@@ -350,6 +352,8 @@ let comboStreak = 0;
 let levelScore = 0;
 let tickEls = [];
 let tourState = null;
+let isPausedByBackground = false;
+let pausedAtMs = 0;
 
 let charges = getSavedCharges();
 let playerName = getSavedUsername();
@@ -359,6 +363,154 @@ const playerFriendCode = getOrCreateFriendCode();
 
 let socialState = { friends: [], incomingRequests: [], sentRequests: [] };
 let refreshFriendsModalFn = null;
+
+function clearSavedSessionPause() {
+  pausedAtMs = 0;
+  try {
+    localStorage.removeItem(SESSION_PAUSE_STORAGE_KEY);
+  } catch {}
+}
+
+function savePausedSession(nowMs = Date.now()) {
+  if (!state || state.isResolvingMatch) return;
+  const isHomeVisible = homeScreenEl && !homeScreenEl.classList.contains("hidden");
+  if (isHomeVisible) return;
+
+  pausedAtMs = nowMs;
+  try {
+    localStorage.setItem(
+      SESSION_PAUSE_STORAGE_KEY,
+      JSON.stringify({
+        pausedAtMs: nowMs,
+        level: state.level,
+        timerSeconds,
+        levelScore,
+        totalLevelTiles
+      })
+    );
+  } catch {}
+}
+
+function readPausedSession() {
+  try {
+    const raw = localStorage.getItem(SESSION_PAUSE_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed.pausedAtMs !== "number") return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function abortMatchToHome(showExpiredModal = false) {
+  clearInterval(timerId);
+  timerId = null;
+  clearTimeout(matchTimeoutId);
+  clearTimeout(matchWatchdogId);
+  clearTimeout(shuffleTimeoutId);
+  clearHintRings();
+  boardEl.classList.remove("shuffling");
+
+  state = null;
+  hintIds = [];
+  comboStreak = 0;
+  lastMatchAt = 0;
+  levelScore = 0;
+  timerSeconds = 0;
+  isPausedByBackground = false;
+  clearSavedSessionPause();
+
+  if (homeScreenEl) {
+    homeScreenEl.classList.remove("hidden");
+  }
+
+  if (showExpiredModal) {
+    showModal(modalRootEl, {
+      title: t("noMovesTitle"),
+      message: "La partita è stata interrotta perché la pausa ha superato i 15 minuti.",
+      actions: [
+        {
+          label: t("retry"),
+          primary: true,
+          onClick: () => {
+            hideModal(modalRootEl);
+            enterGameFromHome();
+          }
+        },
+        {
+          label: t("close"),
+          primary: false,
+          onClick: () => hideModal(modalRootEl)
+        }
+      ]
+    });
+  }
+}
+
+function pauseActiveMatch() {
+  if (!state || isPausedByBackground) return;
+  const isHomeVisible = homeScreenEl && !homeScreenEl.classList.contains("hidden");
+  if (isHomeVisible) return;
+
+  isPausedByBackground = true;
+  clearInterval(timerId);
+  timerId = null;
+  savePausedSession(Date.now());
+}
+
+function resumeOrExpirePausedMatch() {
+  if (!isPausedByBackground && !state) {
+    const saved = readPausedSession();
+    if (!saved) return;
+    const elapsed = Date.now() - saved.pausedAtMs;
+    if (elapsed > PAUSE_TIMEOUT_MS) {
+      abortMatchToHome(true);
+    } else {
+      clearSavedSessionPause();
+    }
+    return;
+  }
+
+  if (!isPausedByBackground) return;
+
+  const saved = readPausedSession();
+  const pauseStart = pausedAtMs || saved?.pausedAtMs || Date.now();
+  const elapsed = Date.now() - pauseStart;
+
+  if (elapsed > PAUSE_TIMEOUT_MS) {
+    abortMatchToHome(true);
+    return;
+  }
+
+  isPausedByBackground = false;
+  clearSavedSessionPause();
+  if (state) {
+    resumeTimer();
+  }
+}
+
+function initSessionPauseLifecycle() {
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      pauseActiveMatch();
+    } else {
+      resumeOrExpirePausedMatch();
+    }
+  });
+
+  window.addEventListener("pagehide", () => {
+    pauseActiveMatch();
+  });
+
+  window.addEventListener("pageshow", () => {
+    resumeOrExpirePausedMatch();
+  });
+
+  window.addEventListener("focus", () => {
+    resumeOrExpirePausedMatch();
+  });
+}
 
 function getAvatarById(id) {
   return ANIMAL_AVATARS.find((a) => a.id === id) || ANIMAL_AVATARS[0];
@@ -1079,6 +1231,8 @@ function enterGameFromHome() {
     openProfileModal(() => enterGameFromHome(), true);
     return;
   }
+  clearSavedSessionPause();
+  isPausedByBackground = false;
   if (homeScreenEl) {
     homeScreenEl.classList.add("hidden");
   }
@@ -1306,6 +1460,7 @@ function runSplashScreen(onDone) {
         splashEl.classList.add("hidden");
         setTimeout(() => {
           splashEl.remove();
+          resumeOrExpirePausedMatch();
           if (typeof onDone === "function") onDone();
         }, 420);
       }, 160);
@@ -1381,14 +1536,18 @@ function formatTime(sec) {
   return `${m}:${s}`;
 }
 
-function startTimer() {
+function resumeTimer() {
   clearInterval(timerId);
-  timerSeconds = 0;
   timerEl.textContent = formatTime(timerSeconds);
   timerId = setInterval(() => {
     timerSeconds += 1;
     timerEl.textContent = formatTime(timerSeconds);
   }, 1000);
+}
+
+function startTimer() {
+  timerSeconds = 0;
+  resumeTimer();
 }
 
 function bumpScore() {
@@ -1473,6 +1632,8 @@ function syncUI(status = "ok") {
 
   if (status === "completed") {
     clearInterval(timerId);
+    timerId = null;
+    clearSavedSessionPause();
     clearHintRings();
     const rewardPower = grantCompletionReward();
     const rewardLabel = t(rewardPower) || POWER_LABELS[rewardPower] || rewardPower;
@@ -1502,6 +1663,8 @@ function syncUI(status = "ok") {
     });
   } else if (status === "tray_full") {
     clearInterval(timerId);
+    timerId = null;
+    clearSavedSessionPause();
     clearHintRings();
 
     showModal(modalRootEl, {
@@ -1513,6 +1676,8 @@ function syncUI(status = "ok") {
     });
   } else if (status === "no_moves") {
     clearInterval(timerId);
+    timerId = null;
+    clearSavedSessionPause();
     clearHintRings();
 
     showModal(modalRootEl, {
@@ -1603,6 +1768,8 @@ function loadLevel(level, forceNewSeed = false) {
   clearTimeout(matchWatchdogId);
   clearTimeout(shuffleTimeoutId);
   clearHintRings();
+  clearSavedSessionPause();
+  isPausedByBackground = false;
   boardEl.classList.remove("shuffling");
   hideModal(modalRootEl);
   hintIds = [];
@@ -1873,6 +2040,7 @@ btnHintEl.addEventListener("click", () => {
   }
 });
 
+initSessionPauseLifecycle();
 initPwaInstall();
 initTileDrag();
 initProgressTicks();
