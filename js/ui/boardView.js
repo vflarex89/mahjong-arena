@@ -306,10 +306,12 @@ function fitBoardToWrapper(boardEl, boardWidth, boardHeight) {
   if (!refs) return;
   const { wrapperEl, stageEl } = refs;
 
-  const availW = Math.max(240, wrapperEl.clientWidth - 20);
-  const availH = Math.max(180, wrapperEl.clientHeight - 16);
+  const isMobile = window.innerWidth <= 720;
+  const availW = Math.max(200, wrapperEl.clientWidth - (isMobile ? 6 : 20));
+  const availH = Math.max(160, wrapperEl.clientHeight - (isMobile ? 6 : 16));
   const scale = Math.min(availW / boardWidth, availH / boardHeight);
-  currentScale = Number(Math.max(0.32, Math.min(1.12, scale)).toFixed(4));
+  const maxScale = isMobile ? 1.45 : 1.12;
+  currentScale = Number(Math.max(0.32, Math.min(maxScale, scale)).toFixed(4));
 
   stageEl.style.width = `${Math.round(boardWidth * currentScale)}px`;
   stageEl.style.height = `${Math.round(boardHeight * currentScale)}px`;
@@ -454,10 +456,10 @@ export function renderBoard(boardEl, state, hintIds, onTileSelect) {
     maxBottom = 560;
   }
 
-  const padX = 24;
-  const padY = 34;
-  const boardWidth = Math.max(520, maxRight - minLeft + padX * 2);
-  const boardHeight = Math.max(340, maxBottom - minTop + padY * 2);
+  const padX = 20;
+  const padY = 28;
+  const boardWidth = Math.max(360, maxRight - minLeft + padX * 2);
+  const boardHeight = Math.max(280, maxBottom - minTop + padY * 2);
   lastBoardSize = { width: boardWidth, height: boardHeight };
 
   boardEl.style.width = `${boardWidth}px`;
