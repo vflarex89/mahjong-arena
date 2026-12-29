@@ -1424,6 +1424,7 @@ function syncUI(status = "ok") {
 
   scoreEl.textContent = String(levelScore);
   progressFillEl.style.height = `${pct}%`;
+  progressFillEl.style.setProperty("--progress-pct", `${pct}%`);
   updateProgressTicks(pct);
   tilesLeftEl.textContent = String(activeCount + state.tray.length);
   movesLeftEl.textContent = String(movesCount);
