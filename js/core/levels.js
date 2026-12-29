@@ -1,5 +1,12 @@
 export const TOTAL_LEVELS = 1000;
 
+export const SYMBOLS = [
+  "🀀", "🀁", "🀂", "🀃", "🀄", "🀅", "🀆",
+  "🀇", "🀈", "🀉", "🀊", "🀋", "🀌", "🀍", "🀎", "🀏",
+  "🀐", "🀑", "🀒", "🀓", "🀔", "🀕", "🀖", "🀗", "🀘",
+  "🀙", "🀚", "🀛", "🀜", "🀝", "🀞", "🀟", "🀠", "🀡"
+];
+
 const MIN_TILES = 30;
 const MAX_TILES = 100;
 
@@ -9,20 +16,28 @@ function makeEvenInRange(value) {
 }
 
 function createRng(seed) {
-  let s = (Math.abs(Number(seed) || 1) * 1664525 + 1013904223) >>> 0;
+  let s = (Math.abs(Math.floor(Number(seed) || 1)) * 1664525 + 1013904223) >>> 0;
   return () => {
     s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 0xffffffff;
+    return s / 0x100000000;
   };
 }
 
 export function getLevelDifficulty(level) {
   const lvl = Math.max(1, Math.min(TOTAL_LEVELS, Math.floor(Number(level) || 1)));
-  if (lvl <= 15) return { cls: "easy", label: "Facile" };
-  if (lvl <= 35) return { cls: "medium", label: "Medio" };
-  if (lvl <= 65) return { cls: "hard", label: "Difficile" };
-  if (lvl <= 120) return { cls: "super-hard", label: "Molto difficile" };
-  return { cls: "extreme", label: "Estremo" };
+  if (lvl <= 15) {
+    return { cls: "easy", label: "Facile", symbolCap: 14, peelTopBias: 0.72 };
+  }
+  if (lvl <= 35) {
+    return { cls: "medium", label: "Medio", symbolCap: 18, peelTopBias: 0.62 };
+  }
+  if (lvl <= 65) {
+    return { cls: "hard", label: "Difficile", symbolCap: 24, peelTopBias: 0.52 };
+  }
+  if (lvl <= 120) {
+    return { cls: "super-hard", label: "Molto difficile", symbolCap: 28, peelTopBias: 0.45 };
+  }
+  return { cls: "extreme", label: "Estremo", symbolCap: 34, peelTopBias: 0.38 };
 }
 
 export function getLevelTileCount(level) {
@@ -33,17 +48,11 @@ export function getLevelTileCount(level) {
 }
 
 function getMobileGridConfig(count, level) {
-  const shapeIndex = (level - 1) % 4;
-  if (count <= 44) {
-    return { cols: 6, rows: 5, layers: 2, shape: shapeIndex };
-  }
-  if (count <= 64) {
-    return { cols: 6, rows: 7, layers: 3, shape: shapeIndex };
-  }
-  if (count <= 84) {
-    return { cols: 7, rows: 7, layers: 4, shape: shapeIndex };
-  }
-  return { cols: 7, rows: 8, layers: 5, shape: shapeIndex };
+  const shape = (level - 1) % 4;
+  if (count <= 44) return { cols: 6, rows: 5, layers: 2, shape };
+  if (count <= 64) return { cols: 6, rows: 7, layers: 3, shape };
+  if (count <= 84) return { cols: 7, rows: 7, layers: 4, shape };
+  return { cols: 7, rows: 8, layers: 5, shape };
 }
 
 function isInShape(col, row, cols, rows, shape) {
@@ -52,26 +61,21 @@ function isInShape(col, row, cols, rows, shape) {
   const dx = Math.abs(col - cx) / Math.max(1, cx);
   const dy = Math.abs(row - cy) / Math.max(1, cy);
 
-  if (shape === 1) {
-    return dx + dy <= 1.38;
-  }
-  if (shape === 2) {
-    const isCorner = (col === 0 || col === cols - 1) && (row === 0 || row === rows - 1);
-    return !isCorner;
-  }
-  if (shape === 3) {
-    const midGap = Math.abs(row - cy) < 0.45 && (col === 0 || col === cols - 1);
-    return !midGap;
-  }
+  if (shape === 1) return dx + dy <= 1.38;
+  if (shape === 2) return !((col === 0 || col === cols - 1) && (row === 0 || row === rows - 1));
+  if (shape === 3) return !(Math.abs(row - cy) < 0.45 && (col === 0 || col === cols - 1));
   return true;
 }
 
-export function buildLevelLayout(level, seed = 1) {
-  const count = getLevelTileCount(level);
-  const { cols, rows, layers, shape } = getMobileGridConfig(count, level);
-  const rand = createRng(seed + level * 7919);
+export function generateLayout(level, customSeed = null) {
+  const normalized = Math.max(1, Math.min(TOTAL_LEVELS, Math.floor(Number(level) || 1)));
+  const info = getLevelDifficulty(normalized);
+  const count = getLevelTileCount(normalized);
+  const { cols, rows, layers, shape } = getMobileGridConfig(count, normalized);
+  const seed = customSeed !== null && customSeed !== undefined ? customSeed : normalized * 9973 + 17;
+  const rng = createRng(seed);
 
-  const slots = [];
+  const coords = [];
   const used = new Set();
 
   for (let z = 0; z < layers; z++) {
@@ -92,51 +96,53 @@ export function buildLevelLayout(level, seed = 1) {
     }
 
     for (let i = layerCoords.length - 1; i > 0; i--) {
-      const j = Math.floor(rand() * (i + 1));
+      const j = Math.floor(rng() * (i + 1));
       [layerCoords[i], layerCoords[j]] = [layerCoords[j], layerCoords[i]];
     }
 
     for (const coord of layerCoords) {
-      if (slots.length >= count) break;
+      if (coords.length >= count) break;
       used.add(coord.key);
-      slots.push({ x: coord.x, y: coord.y, z: coord.z });
+      coords.push({ x: coord.x, y: coord.y, z: coord.z });
     }
 
-    if (slots.length >= count) break;
+    if (coords.length >= count) break;
   }
 
-  for (let z = 0; slots.length < count && z < layers + 2; z++) {
-    for (let r = 0; r < rows && slots.length < count; r++) {
-      for (let c = 0; c < cols && slots.length < count; c++) {
+  for (let z = 0; coords.length < count && z < layers + 2; z++) {
+    for (let r = 0; r < rows && coords.length < count; r++) {
+      for (let c = 0; c < cols && coords.length < count; c++) {
         const x = c * 2;
         const y = r * 2;
         const key = `${x},${y},${z}`;
         if (!used.has(key)) {
           used.add(key);
-          slots.push({ x, y, z });
+          coords.push({ x, y, z });
         }
       }
     }
   }
 
-  return slots.slice(0, count).map((pos, i) => ({
-    id: `L${level}-T${i}`,
-    x: pos.x,
-    y: pos.y,
-    z: pos.z,
-    symbol: "",
-    state: "board",
-    isBonus: false
-  }));
+  return {
+    level: normalized,
+    info,
+    coords: coords.slice(0, count),
+    rng
+  };
 }
 
 export function isTileFree(tile, activeTiles) {
-  if (!tile || tile.state !== "board") return false;
+  if (!tile) return false;
+  if (tile.state && tile.state !== "board") return false;
+
+  const isBoardTile = (other) =>
+    other &&
+    other.id !== tile.id &&
+    (!other.state || other.state === "board");
 
   const hasCoverAbove = activeTiles.some(
     (other) =>
-      other.id !== tile.id &&
-      other.state === "board" &&
+      isBoardTile(other) &&
       other.z > tile.z &&
       Math.abs(other.x - tile.x) < 1.8 &&
       Math.abs(other.y - tile.y) < 1.8
@@ -145,8 +151,7 @@ export function isTileFree(tile, activeTiles) {
 
   const blockedLeft = activeTiles.some(
     (other) =>
-      other.id !== tile.id &&
-      other.state === "board" &&
+      isBoardTile(other) &&
       other.z === tile.z &&
       Math.abs(other.y - tile.y) < 1.4 &&
       other.x < tile.x &&
@@ -155,8 +160,7 @@ export function isTileFree(tile, activeTiles) {
 
   const blockedRight = activeTiles.some(
     (other) =>
-      other.id !== tile.id &&
-      other.state === "board" &&
+      isBoardTile(other) &&
       other.z === tile.z &&
       Math.abs(other.y - tile.y) < 1.4 &&
       other.x > tile.x &&
