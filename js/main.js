@@ -1613,6 +1613,7 @@ function initPwaInstall() {
 
   let deferredPrompt = null;
   const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const isAndroid = /android/i.test(navigator.userAgent);
 
   function dismissBanner() {
     bannerEl.hidden = true;
@@ -1655,6 +1656,15 @@ function initPwaInstall() {
     setTimeout(() => {
       if (!isStandalone) bannerEl.hidden = false;
     }, SPLASH_DURATION_MS + 650);
+  } else if (isAndroid) {
+    setTimeout(() => {
+      if (isStandalone || !bannerEl.hidden) return;
+      if (descEl) {
+        descEl.textContent = "Tocca il menu ⋮ del browser e scegli 'Installa app' o 'Aggiungi a schermata Home'.";
+      }
+      installBtn.textContent = "Ho capito";
+      bannerEl.hidden = false;
+    }, SPLASH_DURATION_MS + 1200);
   }
 }
 
