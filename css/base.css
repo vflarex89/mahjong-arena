@@ -275,23 +275,6 @@ body::after {
   text-shadow: 0 2px 16px rgba(244, 201, 93, 0.4);
 }
 
-.lang-select {
-  padding: 5px 10px;
-  border-radius: 999px;
-  border: 1px solid rgba(244, 201, 93, 0.42);
-  background: rgba(0, 0, 0, 0.35);
-  color: var(--accent);
-  font-size: 0.82rem;
-  font-weight: 800;
-  cursor: pointer;
-  outline: none;
-}
-
-.lang-select option {
-  background: #0d1d17;
-  color: #f5f3ec;
-}
-
 .home-subtitle {
   padding: 4px 14px;
   border-radius: 999px;

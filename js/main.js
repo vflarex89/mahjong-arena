@@ -28,7 +28,7 @@ import {
   removeFriend,
   subscribeToSocial
 } from "./services/cloud.js";
-import { SUPPORTED_LANGS, getLang, setLang, t } from "./services/i18n.js";
+import { t } from "./services/i18n.js";
 import {
   renderTray,
   renderBoard,
@@ -501,24 +501,6 @@ function applyTranslations() {
     homeLevelInfoEl.textContent = savedLevel > 1 ? t("continueLevel", { n: savedLevel }) : `${t("level")} 1`;
   }
   syncPlayerProfileUI();
-}
-
-function initLanguageSelector() {
-  const selectEl = document.getElementById("lang-select");
-  if (!selectEl) return;
-  selectEl.innerHTML = "";
-  for (const l of SUPPORTED_LANGS) {
-    const opt = document.createElement("option");
-    opt.value = l.code;
-    opt.textContent = `${l.flag} ${l.label}`;
-    if (l.code === getLang()) opt.selected = true;
-    selectEl.appendChild(opt);
-  }
-  selectEl.addEventListener("change", () => {
-    setLang(selectEl.value);
-    applyTranslations();
-  });
-  applyTranslations();
 }
 
 function syncFriendsBadgeUI() {
@@ -1106,7 +1088,7 @@ function initHomeScreen() {
     homeLevelInfoEl.textContent = savedLevel > 1 ? t("continueLevel", { n: savedLevel }) : `${t("level")} 1`;
   }
 
-  initLanguageSelector();
+  applyTranslations();
   syncPlayerProfileUI();
   syncDailyBadgeUI();
   syncFriendsBadgeUI();
