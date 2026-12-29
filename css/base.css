@@ -512,40 +512,6 @@ body::after {
   color: #86efac;
 }
 
-.friend-code-box {
-  width: 100%;
-  padding: 12px 14px;
-  border-radius: 14px;
-  background: rgba(0, 0, 0, 0.36);
-  border: 1px solid rgba(244, 201, 93, 0.32);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.friend-code-meta {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-}
-
-.friend-code-label {
-  font-size: 0.74rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: rgba(245, 243, 236, 0.7);
-}
-
-.friend-code-value {
-  font-size: 1.25rem;
-  font-weight: 900;
-  letter-spacing: 0.1em;
-  color: var(--accent);
-}
-
 .friend-add-row {
   width: 100%;
   display: flex;
@@ -807,6 +773,13 @@ body::after {
   box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.55);
 }
 
+.brand-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
 .brand {
   display: inline-flex;
   align-items: center;
@@ -825,6 +798,30 @@ body::after {
   object-fit: contain;
   border-radius: 10px;
   filter: drop-shadow(0 3px 10px rgba(0, 0, 0, 0.55));
+}
+
+.menu-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--accent);
+  background: rgba(244, 201, 93, 0.12);
+  border: 1px solid rgba(244, 201, 93, 0.42);
+  box-shadow: none;
+}
+
+.menu-btn svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .controls,
@@ -870,6 +867,14 @@ body::after {
   color: var(--accent);
 }
 
+.tray-wrapper {
+  padding: 4px 12px 0;
+}
+
+.selection-tray {
+  max-height: 92px;
+}
+
 .arena-body {
   position: relative;
   flex: 1 1 auto;
@@ -878,7 +883,7 @@ body::after {
   display: flex;
   align-items: stretch;
   overflow: hidden;
-  padding: 6px 12px;
+  padding: 4px 10px;
 }
 
 .board-wrapper {
@@ -1432,25 +1437,34 @@ button:not(.tile):disabled {
 
 @media (max-width: 720px) {
   .topbar {
-    padding: 6px 10px;
-    gap: 6px;
+    padding: 5px 8px;
+    gap: 4px;
+  }
+
+  .brand-row {
+    width: 100%;
   }
 
   .brand {
-    font-size: 0.94rem;
-    gap: 7px;
+    font-size: 0.9rem;
+    gap: 6px;
   }
 
   .brand-logo {
-    width: 30px;
-    height: 30px;
+    width: 26px;
+    height: 26px;
+  }
+
+  .menu-btn {
+    padding: 4px 9px;
+    font-size: 0.74rem;
   }
 
   .controls {
     width: 100%;
     justify-content: space-between;
-    gap: 6px;
-    font-size: 0.78rem;
+    gap: 5px;
+    font-size: 0.75rem;
   }
 
   .controls label {
@@ -1458,38 +1472,38 @@ button:not(.tile):disabled {
   }
 
   input[type="number"] {
-    width: 56px;
-    padding: 4px 6px;
-    font-size: 0.8rem;
-  }
-
-  #btn-go {
-    padding: 5px 10px;
+    width: 52px;
+    padding: 3px 6px;
     font-size: 0.78rem;
   }
 
+  #btn-go {
+    padding: 4px 9px;
+    font-size: 0.75rem;
+  }
+
   .badge {
-    padding: 3px 8px;
-    font-size: 0.7rem;
+    padding: 2px 7px;
+    font-size: 0.68rem;
   }
 
   .help-btn {
-    width: 26px;
-    height: 26px;
-    font-size: 0.82rem;
+    width: 24px;
+    height: 24px;
+    font-size: 0.78rem;
   }
 
   .stats {
     width: 100%;
     justify-content: space-between;
-    gap: 6px;
-    font-size: 0.76rem;
+    gap: 5px;
+    font-size: 0.72rem;
   }
 
   .player-badge {
-    padding: 2px 8px 2px 4px;
-    font-size: 0.74rem;
-    max-width: 132px;
+    padding: 2px 7px 2px 3px;
+    font-size: 0.7rem;
+    max-width: 108px;
   }
 
   .player-badge .player-name-text {
@@ -1498,32 +1512,43 @@ button:not(.tile):disabled {
     white-space: nowrap;
   }
 
+  .tray-wrapper {
+    padding: 3px 8px 0;
+  }
+
+  .selection-tray {
+    max-height: 64px !important;
+    min-height: 54px !important;
+    padding: 4px 6px !important;
+    gap: 6px !important;
+  }
+
   .arena-body {
     flex-direction: column;
-    padding: 4px 6px;
-    gap: 4px;
+    padding: 2px 4px;
+    gap: 2px;
   }
 
   .score-tube-rail {
     flex: 0 0 auto;
     flex-direction: row;
     width: 100%;
-    padding: 2px 6px;
+    padding: 1px 6px;
     gap: 8px;
   }
 
   .score-tube-wrap {
     flex: 1 1 auto;
     max-height: none;
-    height: 16px;
+    height: 12px;
     flex-direction: column;
     gap: 0;
   }
 
   .score-tube {
     width: 100%;
-    height: 14px;
-    flex: 0 0 14px;
+    height: 10px;
+    flex: 0 0 10px;
   }
 
   .score-tube-ticks {
@@ -1552,23 +1577,33 @@ button:not(.tile):disabled {
     left: 6px;
     right: 6px;
     width: auto;
-    height: 3px;
+    height: 2px;
   }
 
   .score-tube-number {
-    font-size: 0.82rem;
-    min-width: 44px;
+    font-size: 0.78rem;
+    min-width: 38px;
     text-align: right;
   }
 
+  .board-wrapper {
+    align-items: flex-start;
+    padding-top: 2px;
+  }
+
+  .board {
+    transform: scale(1.16);
+    transform-origin: top center;
+  }
+
   .toolbar {
-    gap: 12px;
-    padding: 6px 12px max(8px, env(safe-area-inset-bottom));
+    gap: 10px;
+    padding: 5px 10px max(7px, env(safe-area-inset-bottom));
   }
 
   .icon-btn {
-    width: 44px;
-    height: 44px;
+    width: 42px;
+    height: 42px;
   }
 
   .avatar-grid {

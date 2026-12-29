@@ -319,6 +319,7 @@ const btnHomeProfileEl = document.getElementById("btn-home-profile");
 const btnHomeFriendsEl = document.getElementById("btn-home-friends");
 const btnHomePlayEl = document.getElementById("btn-home-play");
 const btnHomeDailyEl = document.getElementById("btn-home-daily");
+const btnMenuEl = document.getElementById("btn-menu");
 const trayEl = document.getElementById("selection-tray");
 const boardEl = document.getElementById("board");
 const modalRootEl = document.getElementById("modal-root");
@@ -421,6 +422,8 @@ function abortMatchToHome(showExpiredModal = false) {
   isPausedByBackground = false;
   clearSavedSessionPause();
 
+  syncHomeLevelInfo();
+
   if (homeScreenEl) {
     homeScreenEl.classList.remove("hidden");
   }
@@ -445,6 +448,16 @@ function abortMatchToHome(showExpiredModal = false) {
         }
       ]
     });
+  }
+}
+
+function returnToMainMenu() {
+  pauseActiveMatch();
+  closeTour(false);
+  clearHintRings();
+  syncHomeLevelInfo();
+  if (homeScreenEl) {
+    homeScreenEl.classList.remove("hidden");
   }
 }
 
@@ -485,7 +498,8 @@ function resumeOrExpirePausedMatch() {
 
   isPausedByBackground = false;
   clearSavedSessionPause();
-  if (state) {
+  const isHomeVisible = homeScreenEl && !homeScreenEl.classList.contains("hidden");
+  if (state && !isHomeVisible) {
     resumeTimer();
   }
 }
@@ -626,6 +640,16 @@ function syncPlayerProfileUI() {
   }
 }
 
+function syncHomeLevelInfo() {
+  const savedLevel = getLastLevel();
+  if (!homeLevelInfoEl) return;
+  if (state && isPausedByBackground) {
+    homeLevelInfoEl.textContent = `In pausa · ${t("level")} ${state.level}`;
+    return;
+  }
+  homeLevelInfoEl.textContent = savedLevel > 1 ? t("continueLevel", { n: savedLevel }) : `${t("level")} 1`;
+}
+
 function applyTranslations() {
   const playLabel = btnHomePlayEl?.querySelector("span");
   if (playLabel) playLabel.textContent = t("play");
@@ -652,10 +676,7 @@ function applyTranslations() {
     badgeEl.textContent = translateDifficulty(state.info.cls || state.info.label);
   }
 
-  const savedLevel = getLastLevel();
-  if (homeLevelInfoEl) {
-    homeLevelInfoEl.textContent = savedLevel > 1 ? t("continueLevel", { n: savedLevel }) : `${t("level")} 1`;
-  }
+  syncHomeLevelInfo();
   syncPlayerProfileUI();
 }
 
@@ -1231,26 +1252,37 @@ function enterGameFromHome() {
     openProfileModal(() => enterGameFromHome(), true);
     return;
   }
-  clearSavedSessionPause();
-  isPausedByBackground = false;
+
+  const saved = readPausedSession();
+  const canResume = Boolean(state && isPausedByBackground && saved && Date.now() - saved.pausedAtMs <= PAUSE_TIMEOUT_MS);
+
   if (homeScreenEl) {
     homeScreenEl.classList.add("hidden");
   }
+
+  if (canResume) {
+    isPausedByBackground = false;
+    clearSavedSessionPause();
+    syncHomeLevelInfo();
+    resumeTimer();
+    syncUI("ok");
+    return;
+  }
+
+  clearSavedSessionPause();
+  isPausedByBackground = false;
   loadLevel(getLastLevel(), false);
   setTimeout(() => startTour(false), 380);
 }
 
 function initHomeScreen() {
-  const savedLevel = getLastLevel();
-  if (homeLevelInfoEl) {
-    homeLevelInfoEl.textContent = savedLevel > 1 ? t("continueLevel", { n: savedLevel }) : `${t("level")} 1`;
-  }
+  syncHomeLevelInfo();
 
   applyTranslations();
   syncPlayerProfileUI();
   syncDailyBadgeUI();
   syncFriendsBadgeUI();
-  pushProfileToCloud(savedLevel);
+  pushProfileToCloud(getLastLevel());
 
   subscribeToSocial(playerFriendCode, (nextSocial) => {
     socialState = nextSocial;
@@ -1271,6 +1303,9 @@ function initHomeScreen() {
   }
   if (btnHomePlayEl) {
     btnHomePlayEl.addEventListener("click", enterGameFromHome);
+  }
+  if (btnMenuEl) {
+    btnMenuEl.addEventListener("click", returnToMainMenu);
   }
 }
 
