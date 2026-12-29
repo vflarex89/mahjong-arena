@@ -49,10 +49,35 @@ export function getLevelTileCount(level) {
 
 function getMobileGridConfig(count, level) {
   const shape = (level - 1) % 4;
-  if (count <= 44) return { cols: 6, rows: 5, layers: 2, shape };
-  if (count <= 64) return { cols: 6, rows: 7, layers: 3, shape };
-  if (count <= 84) return { cols: 7, rows: 7, layers: 4, shape };
-  return { cols: 7, rows: 8, layers: 5, shape };
+  if (count <= 44) return { cols: 5, rows: 5, layers: 3, shape };
+  if (count <= 64) return { cols: 6, rows: 6, layers: 3, shape };
+  if (count <= 84) return { cols: 6, rows: 7, layers: 4, shape };
+  return { cols: 7, rows: 7, layers: 5, shape };
+}
+
+function getLayerTargets(count, layers) {
+  const weights = [];
+  for (let z = 0; z < layers; z++) {
+    weights.push(Math.pow(0.62, z));
+  }
+  const sum = weights.reduce((a, b) => a + b, 0);
+  const targets = weights.map((w) => Math.max(4, Math.floor((count * w) / sum)));
+  let diff = count - targets.reduce((a, b) => a + b, 0);
+  let idx = 0;
+  while (diff > 0) {
+    targets[idx % layers] += 1;
+    diff -= 1;
+    idx += 1;
+  }
+  while (diff < 0) {
+    const i = idx % layers;
+    if (targets[i] > 2) {
+      targets[i] -= 1;
+      diff += 1;
+    }
+    idx += 1;
+  }
+  return targets;
 }
 
 function isInShape(col, row, cols, rows, shape) {
@@ -72,6 +97,7 @@ export function generateLayout(level, customSeed = null) {
   const info = getLevelDifficulty(normalized);
   const count = getLevelTileCount(normalized);
   const { cols, rows, layers, shape } = getMobileGridConfig(count, normalized);
+  const targets = getLayerTargets(count, layers);
   const seed = customSeed !== null && customSeed !== undefined ? customSeed : normalized * 9973 + 17;
   const rng = createRng(seed);
 
@@ -80,7 +106,7 @@ export function generateLayout(level, customSeed = null) {
 
   for (let z = 0; z < layers; z++) {
     const insetX = Math.min(Math.floor(z / 2), Math.floor((cols - 2) / 2));
-    const insetY = Math.min(Math.floor((z + 1) / 2), Math.floor((rows - 2) / 2));
+    const insetY = Math.min(Math.floor(z / 2), Math.floor((rows - 2) / 2));
     const layerCoords = [];
 
     for (let r = insetY; r < rows - insetY; r++) {
@@ -100,13 +126,12 @@ export function generateLayout(level, customSeed = null) {
       [layerCoords[i], layerCoords[j]] = [layerCoords[j], layerCoords[i]];
     }
 
-    for (const coord of layerCoords) {
-      if (coords.length >= count) break;
+    const limit = Math.min(targets[z], count - coords.length);
+    for (let i = 0; i < layerCoords.length && i < limit; i++) {
+      const coord = layerCoords[i];
       used.add(coord.key);
       coords.push({ x: coord.x, y: coord.y, z: coord.z });
     }
-
-    if (coords.length >= count) break;
   }
 
   for (let z = 0; coords.length < count && z < layers + 2; z++) {

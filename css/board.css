@@ -141,12 +141,6 @@
   will-change: transform, opacity;
 }
 
-.tile.gone {
-  opacity: 0;
-  transform: translate3d(0, -14px, 0) scale(0.75);
-  pointer-events: none !important;
-}
-
 .tile:hover:not(:disabled):not(.gone) {
   transform: translate3d(0, -4px, 0) scale(1.03);
 }
@@ -155,11 +149,19 @@
   transform: scale(0.93);
 }
 
-.tile.locked,
-.tile:disabled {
+.tile.locked:not(.gone),
+.tile:disabled:not(.gone) {
   opacity: 1;
   filter: none;
   cursor: not-allowed;
+}
+
+.tile.gone,
+.tile.gone:disabled {
+  opacity: 0 !important;
+  visibility: hidden;
+  transform: translate3d(0, -14px, 0) scale(0.75);
+  pointer-events: none !important;
 }
 
 .tile.selected {
