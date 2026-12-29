@@ -28,6 +28,7 @@ import {
   removeFriend,
   subscribeToSocial
 } from "./services/cloud.js";
+import { SUPPORTED_LANGS, getLang, setLang, t } from "./services/i18n.js";
 import {
   renderTray,
   renderBoard,
@@ -280,25 +281,25 @@ const TOUR_STEPS = [
     interactive: true,
     tileIndex: 0,
     selector: "#board",
-    title: "Scegli le tessere libere",
-    text: "Tocca le tessere scoperte con almeno un lato libero (sinistra o destra) per spostarle nella barra. Prova subito: clicca la tessera illuminata!"
+    titleKey: "tour1Title",
+    textKey: "tour1Text"
   },
   {
     interactive: true,
     tileIndex: 1,
     selector: "#selection-tray",
-    title: "Barra di selezione (4 slot)",
-    text: "Abbina 2 tessere uguali per eliminarle. Attenzione: se riempi tutti e 4 gli slot senza coppie, perdi il livello! Ora clicca la tessera gemella illuminata per chiudere la coppia."
+    titleKey: "tour2Title",
+    textKey: "tour2Text"
   },
   {
     selector: ".score-tube-rail",
-    title: "Progressione, Combo e ★MAGIA",
-    text: "Abbina coppie in sequenza rapida per aumentare la Combo. Le tessere dorate ★MAGIA attivano la Calamita ed eliminano coppie extra!"
+    titleKey: "tour3Title",
+    textKey: "tour3Text"
   },
   {
     selector: ".toolbar",
-    title: "Potenziamenti",
-    text: "💡 Suggerimento: evidenzia subito una coppia libera abbinabile.\n↩️ Annulla: riporta sul tavolo l'ultima tessera messa nella barra.\n🔀 Mescola: rimescola le tessere rimaste sul tavolo.\n\nSuperando un livello ricevi sempre +1 ricarica!"
+    titleKey: "tour4Title",
+    textKey: "tour4Text"
   }
 ];
 
@@ -457,7 +458,7 @@ function syncPlayerProfileUI() {
       homePlayerPreviewEl.querySelector(".player-name-text").textContent = playerName;
     } else {
       homePlayerPreviewEl.classList.add("missing");
-      homePlayerPreviewEl.textContent = "Imposta nome e avatar per iniziare";
+      homePlayerPreviewEl.textContent = t("setProfileHint");
     }
   }
 
@@ -471,6 +472,53 @@ function syncPlayerProfileUI() {
       playerNameBtnEl.classList.remove("visible");
     }
   }
+}
+
+function applyTranslations() {
+  const playLabel = btnHomePlayEl?.querySelector("span");
+  if (playLabel) playLabel.textContent = t("play");
+  const profLabel = btnHomeProfileEl?.querySelector(".home-icon-label");
+  if (profLabel) profLabel.textContent = t("profile");
+  const friLabel = btnHomeFriendsEl?.querySelector(".home-icon-label");
+  if (friLabel) friLabel.textContent = t("friends");
+  const dailyLabel = btnHomeDailyEl?.querySelector(".home-icon-label");
+  if (dailyLabel) dailyLabel.textContent = t("daily");
+
+  const levelLbl = document.querySelector('label[for="level-input"]');
+  if (levelLbl) levelLbl.textContent = t("level");
+  const goBtn = document.getElementById("btn-go");
+  if (goBtn) goBtn.textContent = t("go");
+
+  const pwaTitle = document.querySelector(".pwa-install-title");
+  if (pwaTitle) pwaTitle.textContent = t("pwaTitle");
+  const pwaDesc = document.getElementById("pwa-install-desc");
+  if (pwaDesc) pwaDesc.textContent = t("pwaDesc");
+  const pwaBtn = document.getElementById("btn-pwa-install");
+  if (pwaBtn) pwaBtn.textContent = t("pwaInstall");
+
+  const savedLevel = getLastLevel();
+  if (homeLevelInfoEl) {
+    homeLevelInfoEl.textContent = savedLevel > 1 ? t("continueLevel", { n: savedLevel }) : `${t("level")} 1`;
+  }
+  syncPlayerProfileUI();
+}
+
+function initLanguageSelector() {
+  const selectEl = document.getElementById("lang-select");
+  if (!selectEl) return;
+  selectEl.innerHTML = "";
+  for (const l of SUPPORTED_LANGS) {
+    const opt = document.createElement("option");
+    opt.value = l.code;
+    opt.textContent = `${l.flag} ${l.label}`;
+    if (l.code === getLang()) opt.selected = true;
+    selectEl.appendChild(opt);
+  }
+  selectEl.addEventListener("change", () => {
+    setLang(selectEl.value);
+    applyTranslations();
+  });
+  applyTranslations();
 }
 
 function syncFriendsBadgeUI() {
@@ -500,7 +548,7 @@ function openFriendsModal() {
 
   const title = document.createElement("h2");
   title.className = "modal-title";
-  title.textContent = "Amici";
+  title.textContent = t("friendsTitle");
 
   const searchRow = document.createElement("div");
   searchRow.className = "friend-add-row";
@@ -509,13 +557,13 @@ function openFriendsModal() {
   searchInput.className = "username-input";
   searchInput.style.textTransform = "none";
   searchInput.style.letterSpacing = "normal";
-  searchInput.placeholder = "Cerca giocatore per nome...";
+  searchInput.placeholder = t("searchPlaceholder");
   searchInput.maxLength = 20;
 
   const searchBtn = document.createElement("button");
   searchBtn.type = "button";
   searchBtn.className = "primary";
-  searchBtn.textContent = "Cerca";
+  searchBtn.textContent = t("searchBtn");
   searchRow.append(searchInput, searchBtn);
 
   const feedbackEl = document.createElement("div");
@@ -526,7 +574,7 @@ function openFriendsModal() {
   searchSection.style.display = "none";
   const searchTitle = document.createElement("div");
   searchTitle.className = "friend-section-title";
-  searchTitle.textContent = "Risultati ricerca";
+  searchTitle.textContent = t("searchResults");
   const searchList = document.createElement("div");
   searchList.className = "friend-list";
   searchSection.append(searchTitle, searchList);
@@ -535,7 +583,7 @@ function openFriendsModal() {
   reqSection.className = "friend-section";
   const reqTitle = document.createElement("div");
   reqTitle.className = "friend-section-title";
-  reqTitle.textContent = "Richieste ricevute";
+  reqTitle.textContent = t("requestsReceived");
   const reqList = document.createElement("div");
   reqList.className = "friend-list";
   reqSection.append(reqTitle, reqList);
@@ -544,7 +592,7 @@ function openFriendsModal() {
   friendsSection.className = "friend-section";
   const friendsTitle = document.createElement("div");
   friendsTitle.className = "friend-section-title";
-  friendsTitle.textContent = "I tuoi amici";
+  friendsTitle.textContent = t("yourFriends");
   const friendsList = document.createElement("div");
   friendsList.className = "friend-list";
   friendsSection.append(friendsTitle, friendsList);
@@ -553,7 +601,7 @@ function openFriendsModal() {
   actions.className = "modal-actions";
   const closeBtn = document.createElement("button");
   closeBtn.type = "button";
-  closeBtn.textContent = "Chiudi";
+  closeBtn.textContent = t("close");
 
   function closeModal() {
     refreshFriendsModalFn = null;
@@ -574,7 +622,7 @@ function openFriendsModal() {
     if (lastSearchResults.length === 0) {
       const empty = document.createElement("div");
       empty.className = "friend-empty";
-      empty.textContent = "Nessun giocatore trovato con questo nome.";
+      empty.textContent = t("noPlayerFound");
       searchList.appendChild(empty);
       return;
     }
@@ -605,20 +653,20 @@ function openFriendsModal() {
       addPlayerBtn.className = "friend-btn-sm friend-btn-accept";
 
       if (friendCodeSet.has(player.code)) {
-        addPlayerBtn.textContent = "Amico ✓";
+        addPlayerBtn.textContent = t("friendOk");
         addPlayerBtn.disabled = true;
       } else if (sentCodeSet.has(player.code)) {
-        addPlayerBtn.textContent = "Inviata";
+        addPlayerBtn.textContent = t("sent");
         addPlayerBtn.disabled = true;
       } else {
-        addPlayerBtn.textContent = "Aggiungi";
+        addPlayerBtn.textContent = t("add");
         addPlayerBtn.addEventListener("click", async () => {
           addPlayerBtn.disabled = true;
           addPlayerBtn.textContent = "...";
           const res = await sendFriendRequest(playerFriendCode, player.code);
           feedbackEl.className = res.ok ? "form-success" : "form-error";
           feedbackEl.textContent = res.message;
-          addPlayerBtn.textContent = res.ok ? "Inviata" : "Aggiungi";
+          addPlayerBtn.textContent = res.ok ? t("sent") : t("add");
           if (!res.ok) addPlayerBtn.disabled = false;
         });
       }
@@ -654,7 +702,7 @@ function openFriendsModal() {
         const acceptBtn = document.createElement("button");
         acceptBtn.type = "button";
         acceptBtn.className = "friend-btn-sm friend-btn-accept";
-        acceptBtn.textContent = "Accetta";
+        acceptBtn.textContent = t("accept");
         acceptBtn.addEventListener("click", () => acceptFriendRequest(playerFriendCode, req.code));
 
         const declineBtn = document.createElement("button");
@@ -673,7 +721,7 @@ function openFriendsModal() {
     if (socialState.friends.length === 0) {
       const empty = document.createElement("div");
       empty.className = "friend-empty";
-      empty.textContent = "Nessun amico ancora. Cerca un giocatore per nome!";
+      empty.textContent = t("noFriendsYet");
       friendsList.appendChild(empty);
     } else {
       for (const friend of socialState.friends) {
@@ -697,7 +745,7 @@ function openFriendsModal() {
         const remBtn = document.createElement("button");
         remBtn.type = "button";
         remBtn.className = "friend-btn-sm friend-btn-danger";
-        remBtn.title = "Rimuovi amico";
+        remBtn.title = t("close");
         remBtn.textContent = "✕";
         remBtn.addEventListener("click", () => removeFriend(playerFriendCode, friend.code));
 
@@ -808,10 +856,10 @@ function openDailyRewardsModal() {
   const titleWrap = document.createElement("div");
   const title = document.createElement("h2");
   title.className = "daily-title";
-  title.textContent = "Bonus Settimanali";
+  title.textContent = t("dailyTitle");
   const sub = document.createElement("p");
   sub.className = "daily-sub";
-  sub.textContent = "Accedi 7 giorni di fila per il Gran Premio!";
+  sub.textContent = t("dailySub");
   titleWrap.append(title, sub);
 
   const streakBadge = document.createElement("span");
@@ -829,7 +877,7 @@ function openDailyRewardsModal() {
   actions.className = "modal-actions";
   const closeBtn = document.createElement("button");
   closeBtn.type = "button";
-  closeBtn.textContent = "Chiudi";
+  closeBtn.textContent = t("close");
   closeBtn.addEventListener("click", () => hideModal(modalRootEl));
   actions.appendChild(closeBtn);
 
@@ -849,14 +897,16 @@ function openDailyRewardsModal() {
       if (isClaimed) cell.classList.add("claimed");
       if (isToday) cell.classList.add("today");
 
+      const rewardText = item.grand ? t("grandPrizeLabel") : item.label;
+
       if (item.grand) {
         const left = document.createElement("div");
         const num = document.createElement("div");
         num.className = "daily-day-num";
-        num.textContent = "Giorno 7";
+        num.textContent = t("day", { n: 7 });
         const rew = document.createElement("div");
         rew.className = "daily-day-reward";
-        rew.textContent = item.label;
+        rew.textContent = rewardText;
         left.append(num, rew);
 
         const right = document.createElement("div");
@@ -866,7 +916,7 @@ function openDailyRewardsModal() {
       } else {
         const num = document.createElement("div");
         num.className = "daily-day-num";
-        num.textContent = `Giorno ${item.day}`;
+        num.textContent = t("day", { n: item.day });
 
         const icon = document.createElement("div");
         icon.className = "daily-day-icon";
@@ -874,14 +924,14 @@ function openDailyRewardsModal() {
 
         const rew = document.createElement("div");
         rew.className = "daily-day-reward";
-        rew.textContent = item.label;
+        rew.textContent = rewardText;
 
         cell.append(num, icon, rew);
 
         if (isClaimed) {
           const status = document.createElement("div");
           status.className = "daily-day-status";
-          status.textContent = "Riscattato ✓";
+          status.textContent = t("claimed");
           cell.appendChild(status);
         }
       }
@@ -891,13 +941,13 @@ function openDailyRewardsModal() {
 
     if (info.claimedToday) {
       claimBtn.disabled = true;
-      claimBtn.textContent = "PREMIO DI OGGI RISCATTATO ✓";
+      claimBtn.textContent = t("claimedTodayBtn");
     } else {
       const todayReward = DAILY_REWARDS[info.nextDay - 1];
       claimBtn.disabled = false;
       claimBtn.textContent = todayReward.grand
-        ? "RISCATTA GRAN PREMIO (GIORNO 7)"
-        : `RISCATTA GIORNO ${info.nextDay} (${todayReward.label})`;
+        ? t("claimGrandBtn")
+        : t("claimBtn", { n: info.nextDay, r: todayReward.label });
     }
 
     syncDailyBadgeUI();
@@ -940,16 +990,16 @@ function openProfileModal(onSaved = null, requiredForPlay = false) {
 
   const title = document.createElement("h2");
   title.className = "modal-title";
-  title.textContent = "Profilo Giocatore";
+  title.textContent = t("profileTitle");
 
   const msg = document.createElement("p");
   msg.className = "modal-message";
-  msg.textContent = "Inserisci il tuo nome (obbligatorio) e scegli il tuo avatar.";
+  msg.textContent = t("profileMsg");
 
   const input = document.createElement("input");
   input.type = "text";
   input.className = "username-input";
-  input.placeholder = "Nome giocatore...";
+  input.placeholder = t("namePlaceholder");
   input.maxLength = 20;
   input.value = playerName;
 
@@ -990,7 +1040,7 @@ function openProfileModal(onSaved = null, requiredForPlay = false) {
   if (!requiredForPlay) {
     const cancelBtn = document.createElement("button");
     cancelBtn.type = "button";
-    cancelBtn.textContent = "Chiudi";
+    cancelBtn.textContent = t("close");
     cancelBtn.addEventListener("click", () => hideModal(modalRootEl));
     actions.appendChild(cancelBtn);
   }
@@ -998,13 +1048,13 @@ function openProfileModal(onSaved = null, requiredForPlay = false) {
   const saveBtn = document.createElement("button");
   saveBtn.type = "button";
   saveBtn.className = "primary";
-  saveBtn.textContent = requiredForPlay ? "Salva e Continua" : "Salva Profilo";
+  saveBtn.textContent = requiredForPlay ? t("saveAndContinue") : t("saveProfile");
 
   function submit() {
     const val = input.value.trim();
     if (!val) {
       input.classList.add("invalid");
-      errorEl.textContent = "Il nome giocatore è obbligatorio.";
+      errorEl.textContent = t("nameRequired");
       input.focus();
       return;
     }
@@ -1053,9 +1103,10 @@ function enterGameFromHome() {
 function initHomeScreen() {
   const savedLevel = getLastLevel();
   if (homeLevelInfoEl) {
-    homeLevelInfoEl.textContent = savedLevel > 1 ? `Continua · Livello ${savedLevel}` : "Livello 1";
+    homeLevelInfoEl.textContent = savedLevel > 1 ? t("continueLevel", { n: savedLevel }) : `${t("level")} 1`;
   }
 
+  initLanguageSelector();
   syncPlayerProfileUI();
   syncDailyBadgeUI();
   syncFriendsBadgeUI();
@@ -1159,7 +1210,7 @@ function startTour(force = false) {
   const skipBtn = document.createElement("button");
   skipBtn.type = "button";
   skipBtn.className = "tour-skip";
-  skipBtn.textContent = "Salta";
+  skipBtn.textContent = t("skip");
   skipBtn.addEventListener("click", () => closeTour(true));
 
   const nav = document.createElement("div");
@@ -1167,7 +1218,7 @@ function startTour(force = false) {
 
   const prevBtn = document.createElement("button");
   prevBtn.type = "button";
-  prevBtn.textContent = "Indietro";
+  prevBtn.textContent = t("back");
 
   const nextBtn = document.createElement("button");
   nextBtn.type = "button";
@@ -1194,9 +1245,9 @@ function startTour(force = false) {
     const step = TOUR_STEPS[tourState.stepIndex];
     const isGuided = Boolean(step.interactive && tourState.pair && tourState.pair[step.tileIndex]);
 
-    tagEl.textContent = `Guida rapida · ${tourState.stepIndex + 1} / ${TOUR_STEPS.length}`;
-    titleEl.textContent = step.title;
-    textEl.textContent = step.text;
+    tagEl.textContent = t("tourTag", { i: tourState.stepIndex + 1, n: TOUR_STEPS.length });
+    titleEl.textContent = t(step.titleKey);
+    textEl.textContent = t(step.textKey);
 
     if (isGuided) {
       const targetTile = tourState.pair[step.tileIndex];
@@ -1217,7 +1268,7 @@ function startTour(force = false) {
       }
       prevBtn.style.display = tourState.stepIndex > 2 ? "" : "none";
       nextBtn.style.display = "";
-      nextBtn.textContent = tourState.stepIndex === TOUR_STEPS.length - 1 ? "Inizia!" : "Avanti";
+      nextBtn.textContent = tourState.stepIndex === TOUR_STEPS.length - 1 ? t("start") : t("next");
       requestAnimationFrame(() => {
         const el = document.querySelector(step.selector);
         positionTourTarget(el);
@@ -1255,14 +1306,14 @@ function runSplashScreen(onDone) {
   const start = performance.now();
 
   function step(now) {
-    const t = Math.min(1, (now - start) / SPLASH_DURATION_MS);
-    const eased = 1 - Math.pow(1 - t, 3);
+    const tProgress = Math.min(1, (now - start) / SPLASH_DURATION_MS);
+    const eased = 1 - Math.pow(1 - tProgress, 3);
     const pct = Math.round(eased * 100);
 
     splashFillEl.style.width = `${pct}%`;
     splashPctEl.textContent = `${pct}%`;
 
-    if (t < 1) {
+    if (tProgress < 1) {
       requestAnimationFrame(step);
     } else {
       setTimeout(() => {
@@ -1435,7 +1486,7 @@ function syncUI(status = "ok") {
     clearInterval(timerId);
     clearHintRings();
     const rewardPower = grantCompletionReward();
-    const rewardLabel = POWER_LABELS[rewardPower] || rewardPower;
+    const rewardLabel = t(rewardPower) || POWER_LABELS[rewardPower] || rewardPower;
 
     saveLevelCompletion(state.level, {
       timeSeconds: timerSeconds,
@@ -1448,15 +1499,15 @@ function syncUI(status = "ok") {
 
     showModal(modalRootEl, {
       variant: "victory",
-      badgeText: `Completato · ${state.info.label}`,
-      title: playerName ? `Grande ${playerName}!` : "Livello superato!!",
-      message: `Premio sbloccato: +1 ${rewardLabel}`,
+      badgeText: `${t("completed")} · ${state.info.label}`,
+      title: playerName ? t("victoryTitleNamed", { name: playerName }) : t("victoryTitle"),
+      message: t("rewardUnlocked", { r: rewardLabel }),
       scoreCounter: {
-        label: "Punteggio accumulato",
+        label: t("scoreLabel"),
         value: levelScore
       },
       actions: [
-        { label: `Livello ${nextLevel}`, primary: true, onClick: () => loadLevel(nextLevel, true) }
+        { label: `${t("level")} ${nextLevel}`, primary: true, onClick: () => loadLevel(nextLevel, true) }
       ]
     });
   } else if (status === "tray_full") {
@@ -1464,10 +1515,10 @@ function syncUI(status = "ok") {
     clearHintRings();
 
     showModal(modalRootEl, {
-      title: "Nessuna mossa possibile",
-      message: "La barra ha raggiunto il limite di 4 tessere senza coppie da smarcare.",
+      title: t("noMovesTitle"),
+      message: t("trayFullMsg"),
       actions: [
-        { label: "RIPROVA", primary: true, onClick: () => loadLevel(state.level, false) }
+        { label: t("retry"), primary: true, onClick: () => loadLevel(state.level, false) }
       ]
     });
   } else if (status === "no_moves") {
@@ -1475,10 +1526,10 @@ function syncUI(status = "ok") {
     clearHintRings();
 
     showModal(modalRootEl, {
-      title: "Nessuna mossa possibile",
-      message: "Non ci sono più coppie abbinabili.",
+      title: t("noMovesTitle"),
+      message: t("noMovesMsg"),
       actions: [
-        { label: "RIPROVA", primary: true, onClick: () => loadLevel(state.level, false) }
+        { label: t("retry"), primary: true, onClick: () => loadLevel(state.level, false) }
       ]
     });
   }
@@ -1650,9 +1701,9 @@ function initPwaInstall() {
 
   if (isIos) {
     if (descEl) {
-      descEl.textContent = "Tocca Condividi ⎙ e scegli 'Aggiungi alla schermata Home'.";
+      descEl.textContent = t("pwaIos");
     }
-    installBtn.textContent = "Ho capito";
+    installBtn.textContent = t("pwaGotIt");
     setTimeout(() => {
       if (!isStandalone) bannerEl.hidden = false;
     }, SPLASH_DURATION_MS + 650);
@@ -1660,9 +1711,9 @@ function initPwaInstall() {
     setTimeout(() => {
       if (isStandalone || !bannerEl.hidden) return;
       if (descEl) {
-        descEl.textContent = "Tocca il menu ⋮ del browser e scegli 'Installa app' o 'Aggiungi a schermata Home'.";
+        descEl.textContent = t("pwaAndroid");
       }
-      installBtn.textContent = "Ho capito";
+      installBtn.textContent = t("pwaGotIt");
       bannerEl.hidden = false;
     }, SPLASH_DURATION_MS + 1200);
   }
