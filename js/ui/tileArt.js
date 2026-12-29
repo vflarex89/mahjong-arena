@@ -95,8 +95,8 @@ const VARIANT_GLYPHS = {
   "COS:PULSAR": "💫", "COS:ORBITA": "🛸", "COS:ZENIT": "🌟", "COS:QUASAR": "✨",
   "DSP:VOID": "🕳️", "DSP:MAGNETAR": "🧲", "DSP:BLAZAR": "💥", "DSP:HALO": "⭕",
   "DSP:PARSEC": "🚀", "DSP:SINGOL": "🌀", "DSP:DARK": "🌑", "DSP:EONE": "♾️",
-  "MYT:ZEUS": "⚡", "MYT:ATENA": "🦉", "MYT:APOLLO": "☀️", "MYT:ARES": "⚔️",
-  "MYT:ANUBI": "🐺", "MYT:RA": "🌞", "MYT:FENICE": "🐦‍🔥", "MYT:IDRA": "🐍",
+  "MYT:ZEUS": "⚡", "MYT:ATENA": "🦉", "MYT:APOLLO": "🏹", "MYT:ARES": "⚔️",
+  "MYT:ANUBI": "⚱️", "MYT:RA": "🌞", "MYT:FENICE": "🐦‍🔥", "MYT:IDRA": "🐍",
   "REL:SCETTRO": "🪄", "REL:CALICE": "🏆", "REL:ELMO": "🪖", "REL:TOMO": "📖",
   "REL:AMULETO": "🧿", "REL:STELA": "🗿", "REL:TABULA": "📜", "REL:FORZIERE": "🧰",
   "SEA:SIGILLO": "🔏", "SEA:MARCHIO": "🏷️", "SEA:TIMBRO": "🔖", "SEA:CERAL": "🕯️",
@@ -104,54 +104,54 @@ const VARIANT_GLYPHS = {
   "ARC:SOLE": "☀️", "ARC:LUNA": "🌙", "ARC:STELLA": "⭐", "ARC:TORRE": "🗼",
   "ARC:RUOTA": "☸️", "ARC:CORONA": "👑", "ARC:CHIAVE": "🗝️", "ARC:SPECCHIO": "🪞",
   "ALC:FUOCO": "🔥", "ALC:ACQUA": "💧", "ALC:TERRA": "🌍", "ALC:ARIA": "💨",
-  "ALC:ETERE": "✨", "ALC:CROGIOLO": "⚗️", "ALC:ELISIR": "🧪", "ALC:PIETRA": "🪨",
-  "CRY:PRISMA": "🔺", "CRY:GEODE": "🪨", "CRY:FACET": "💠", "CRY:QUARZO": "🔮",
-  "CRY:GHIACCIO": "🧊", "CRY:DRUSA": "❄️", "CRY:AGATA": "🟣", "CRY:VETRO": "🪟",
+  "ALC:ETERE": "🫧", "ALC:CROGIOLO": "⚗️", "ALC:ELISIR": "🧪", "ALC:PIETRA": "🪨",
+  "CRY:PRISMA": "🔺", "CRY:GEODE": "🪩", "CRY:FACET": "💠", "CRY:QUARZO": "🔮",
+  "CRY:GHIACCIO": "🧊", "CRY:DRUSA": "✳️", "CRY:AGATA": "🟣", "CRY:VETRO": "🪟",
   "RUN:THOR": "🔨", "RUN:ODIN": "ᛟ", "RUN:FREYA": "ᚠ", "RUN:TYR": "ᛏ",
   "RUN:ALGIZ": "ᛉ", "RUN:SOWILO": "ᛋ", "RUN:DAGAZ": "ᛞ", "RUN:RAIDHO": "ᚱ",
   "GEM:DIAMANTE": "💎", "GEM:ZAFFIRO": "🔷", "GEM:TOPAZIO": "🔶", "GEM:PERLA": "🦪",
-  "GEM:GRANATO": "♦️", "GEM:CORALLO": "🪸", "GEM:TORMAL": "💍", "GEM:BERILLO": "💚",
+  "GEM:GRANATO": "♦️", "GEM:CORALLO": "📿", "GEM:TORMAL": "💍", "GEM:BERILLO": "💚",
   "TIM:CRONO": "⏱️", "TIM:PENDOLO": "🕰️", "TIM:EPOCA": "⌛", "TIM:CICLO": "🔄",
-  "TIM:ALBA": "🌅", "TIM:TRAM": "🌇", "TIM:ISTANTE": "⚡", "TIM:FUSO": "🌐",
+  "TIM:ALBA": "🌅", "TIM:TRAM": "🌇", "TIM:ISTANTE": "⌚", "TIM:FUSO": "🕐",
   "OCE:ABISSO": "🦈", "OCE:ONDA": "🌊", "OCE:CORALLO": "🪸", "OCE:MAREA": "🐚",
-  "OCE:FARO": "🚨", "OCE:POLIPO": "🐙", "OCE:BASALTO": "🪨", "OCE:REFUSO": "⚓",
+  "OCE:FARO": "🚨", "OCE:POLIPO": "🐙", "OCE:BASALTO": "⛰️", "OCE:REFUSO": "🛟",
   "MIN:AMBRA": "🟠", "MIN:GIADA": "🟢", "MIN:OSSIDIANA": "🖤", "MIN:SMERALDO": "❇️",
-  "MIN:RUBINO": "❤️", "MIN:OPALE": "🤍", "MIN:ONICE": "⚫", "MIN:PIRITE": "🪙",
+  "MIN:RUBINO": "❤️", "MIN:OPALE": "🤍", "MIN:ONICE": "⚫", "MIN:PIRITE": "🟡",
   "CYB:MATRIX": "💻", "CYB:HEX": "⬡", "CYB:PULSE": "📈", "CYB:NODE": "🕸️",
-  "CYB:KERNEL": "🧠", "CYB:PROXY": "🛰️", "CYB:SIGNAL": "📡", "CYB:VECTOR": "📐",
+  "CYB:KERNEL": "🧠", "CYB:PROXY": "🛰️", "CYB:SIGNAL": "📶", "CYB:VECTOR": "📐",
   "CRP:HASH": "#️⃣", "CRP:CHIAVE": "🔑", "CRP:CIPHER": "🔐", "CRP:BLOCK": "🧱",
   "CRP:NONCE": "🎲", "CRP:TOKEN": "🪙", "CRP:SALT": "🧂", "CRP:ZERO": "0️⃣",
-  "ELM:PLASMA": "⚡", "ELM:MAGMA": "🌋", "ELM:VAPORE": "♨️", "ELM:BRINA": "❄️",
+  "ELM:PLASMA": "⚛️", "ELM:MAGMA": "🌋", "ELM:VAPORE": "♨️", "ELM:BRINA": "❄️",
   "ELM:FOLGORE": "🌩️", "ELM:POLVERE": "🌫️", "ELM:SABBIA": "🏜️", "ELM:NEBBIA": "☁️",
   "BOT:LOTUS": "🪷", "BOT:FELCE": "🌿", "BOT:EDERA": "🍃", "BOT:AGAVE": "🌵",
   "BOT:IRIS": "🪻", "BOT:MUSCHIO": "🪴", "BOT:CEDRO": "🌲", "BOT:MIMOSA": "🌼",
   "FAU:FALCO": "🦅", "FAU:LUPO": "🐺", "FAU:DRAGO": "🐉", "FAU:VOLPE": "🦊",
   "FAU:CERVO": "🦌", "FAU:CORVO": "🐦‍⬛", "FAU:AIRONE": "🦢", "FAU:LINCE": "🐆",
-  "NAV:BUSSOLA": "🧭", "NAV:ROTTA": "🗺️", "NAV:SEXT": "📐", "NAV:POLARE": "🌟",
-  "NAV:MERID": "🌐", "NAV:CARTO": "📜", "NAV:APPRODO": "⚓", "NAV:TIMONE": "☸️",
+  "NAV:BUSSOLA": "🧭", "NAV:ROTTA": "🗺️", "NAV:SEXT": "🔭", "NAV:POLARE": "🌠",
+  "NAV:MERID": "🌐", "NAV:CARTO": "📍", "NAV:APPRODO": "⚓", "NAV:TIMONE": "⛵",
   "MUS:ACCORDO": "🎸", "MUS:RITMO": "🥁", "MUS:TIMBRO": "🎺", "MUS:ECO": "🔊",
   "MUS:FUGA": "🎹", "MUS:CANONE": "🎻", "MUS:ARPA": "🪕", "MUS:SOLO": "🎤",
-  "WTH:AURORA": "🌌", "WTH:CICLONE": "🌪️", "WTH:GRANDINE": "🧊", "WTH:MONSONE": "🌧️",
-  "WTH:ALISEO": "🌬️", "WTH:CIRRO": "⛅", "WTH:RAGGIO": "☀️", "WTH:CLIMA": "🌡️",
+  "WTH:AURORA": "🌈", "WTH:CICLONE": "🌪️", "WTH:GRANDINE": "🌨️", "WTH:MONSONE": "🌧️",
+  "WTH:ALISEO": "🌬️", "WTH:CIRRO": "⛅", "WTH:RAGGIO": "🔆", "WTH:CLIMA": "🌡️",
   "MOT:TURBO": "🐌", "MOT:PISTONE": "⚙️", "MOT:COPPIA": "🔧", "MOT:APEX": "🏁",
   "MOT:FRENO": "🛑", "MOT:MARCIA": "🕹️", "MOT:GAS": "⛽", "MOT:TELEM": "🏎️",
-  "ART:AFFRESCO": "🖼️", "ART:TELA": "🎨", "ART:SCULT": "🗿", "ART:MOSAICO": "🧩",
-  "ART:CHIOSTRO": "🏛️", "ART:INCIS": "✒️", "ART:TRATTO": "🖌️", "ART:TINTA": "🖍️",
+  "ART:AFFRESCO": "🖼️", "ART:TELA": "🎨", "ART:SCULT": "🏺", "ART:MOSAICO": "🧩",
+  "ART:CHIOSTRO": "🎭", "ART:INCIS": "✒️", "ART:TRATTO": "🖌️", "ART:TINTA": "🖍️",
   "ARCH:ARCO": "🌉", "ARCH:CUPOLA": "🕌", "ARCH:VOLTA": "⛪", "ARCH:COLONNA": "🏛️",
-  "ARCH:GUGLIA": "🗼", "ARCH:PORTALE": "🚪", "ARCH:ATRIO": "🏰", "ARCH:CORNICE": "🪟",
+  "ARCH:GUGLIA": "🏯", "ARCH:PORTALE": "🚪", "ARCH:ATRIO": "🏰", "ARCH:CORNICE": "⛩️",
   "CIR:CPU": "🖥️", "CIR:BUS": "🔌", "CIR:CHIP": "📟", "CIR:LASER": "🔦",
   "CIR:RADAR": "📡", "CIR:RELAY": "🔋", "CIR:CLOCK": "⏰", "CIR:GRID": "🎛️"
 };
 
 const SEASON_FLOWER_META = {
-  "🀢": { label: "PRUGNO", color: "#be185d", petal: "#f9a8d4" },
-  "🀣": { label: "ORCHIDEA", color: "#7e22ce", petal: "#d8b4fe" },
-  "🀤": { label: "CRISANTEMO", color: "#d97706", petal: "#fde68a" },
-  "🀥": { label: "BAMBU", color: "#15803d", petal: "#86efac" },
-  "🀦": { label: "PRIMAVERA", color: "#16a34a", petal: "#bbf7d0" },
-  "🀧": { label: "ESTATE", color: "#dc2626", petal: "#fca5a5" },
-  "🀨": { label: "AUTUNNO", color: "#ea580c", petal: "#fdba74" },
-  "🀩": { label: "INVERNO", color: "#0284c7", petal: "#bae6fd" }
+  "🀢": { label: "PRUGNO", color: "#be185d", glyph: "🌸" },
+  "🀣": { label: "ORCHIDEA", color: "#7e22ce", glyph: "🌺" },
+  "🀤": { label: "CRISANTEMO", color: "#d97706", glyph: "🌻" },
+  "🀥": { label: "BAMBU", color: "#15803d", glyph: "🎋" },
+  "🀦": { label: "PRIMAVERA", color: "#16a34a", glyph: "🌷" },
+  "🀧": { label: "ESTATE", color: "#dc2626", glyph: "🏖️" },
+  "🀨": { label: "AUTUNNO", color: "#ea580c", glyph: "🍁" },
+  "🀩": { label: "INVERNO", color: "#0284c7", glyph: "☃️" }
 };
 
 function el(tag, attrs = {}) {
@@ -459,24 +459,27 @@ function drawBamboo(svg, count, styleIdx, isBonus, levelShift) {
 }
 
 function drawSeasonFlower(svg, meta, isBonus) {
-  const petalFill = isBonus ? BONUS_THEME.badgeFill : meta.petal;
   const strokeColor = isBonus ? BONUS_THEME.accent : meta.color;
 
-  for (let k = 0; k < 6; k++) {
-    const ang = (k * Math.PI) / 3;
-    svg.appendChild(
-      el("circle", {
-        cx: 50 + Math.cos(ang) * 20,
-        cy: 61 + Math.sin(ang) * 20,
-        r: 13.5,
-        fill: petalFill,
-        stroke: strokeColor,
-        "stroke-width": 1.6
-      })
-    );
-  }
-  svg.appendChild(el("circle", { cx: 50, cy: 61, r: 10.5, fill: strokeColor }));
-  svg.appendChild(el("circle", { cx: 50, cy: 61, r: 4, fill: "#fffdf6" }));
+  const tShadow = el("text", {
+    x: 50.8,
+    y: 83.2,
+    "text-anchor": "middle",
+    "font-size": 58,
+    fill: "rgba(0,0,0,0.12)"
+  });
+  tShadow.textContent = meta.glyph;
+  svg.appendChild(tShadow);
+
+  const tGlyph = el("text", {
+    x: 50,
+    y: 81.8,
+    "text-anchor": "middle",
+    "font-size": 58,
+    fill: strokeColor
+  });
+  tGlyph.textContent = meta.glyph;
+  svg.appendChild(tGlyph);
 
   drawNameplate(svg, meta.label, strokeColor);
 }
