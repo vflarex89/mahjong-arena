@@ -1,4 +1,4 @@
-﻿const CACHE_NAME = "mahjong-arena-v18";
+﻿const CACHE_NAME = "mahjong-arena-v19";
 
 self.addEventListener("install", () => {
   self.skipWaiting();
