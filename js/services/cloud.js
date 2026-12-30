@@ -238,9 +238,9 @@ async function fetchPlayersByCodes(codes) {
 }
 
 function sortByRank(a, b) {
-  const scoreDiff = (Number(b.totalScore) || 0) - (Number(a.totalScore) || 0);
-  if (scoreDiff !== 0) return scoreDiff;
-  return (Number(b.level) || 1) - (Number(a.level) || 1);
+  const levelDiff = (Number(b.level) || 1) - (Number(a.level) || 1);
+  if (levelDiff !== 0) return levelDiff;
+  return (Number(b.totalScore) || 0) - (Number(a.totalScore) || 0);
 }
 
 export async function fetchGlobalLeaderboard(maxResults = 15) {
@@ -250,8 +250,8 @@ export async function fetchGlobalLeaderboard(maxResults = 15) {
   try {
     const q = query(
       collection(db, "players"),
-      orderBy("totalScore", "desc"),
-      limit(maxResults)
+      orderBy("level", "desc"),
+      limit(Math.max(maxResults, 30))
     );
     const snap = await getDocs(q);
     snap.forEach((docSnap) => {

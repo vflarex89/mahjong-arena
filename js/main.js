@@ -638,13 +638,13 @@ function buildLeaderboardRowEl(entry, rankLabel) {
 
   const meta = document.createElement("div");
   meta.className = "leaderboard-meta";
-  const scoreSpan = document.createElement("span");
-  scoreSpan.className = "leaderboard-score";
-  scoreSpan.textContent = `${entry.totalScore.toLocaleString("it-IT")} pt`;
   const lvlSpan = document.createElement("span");
-  lvlSpan.className = "leaderboard-level";
+  lvlSpan.className = "leaderboard-score";
   lvlSpan.textContent = `Liv. ${entry.level}`;
-  meta.append(scoreSpan, lvlSpan);
+  const scoreSpan = document.createElement("span");
+  scoreSpan.className = "leaderboard-level";
+  scoreSpan.textContent = `${entry.totalScore.toLocaleString("it-IT")} pt`;
+  meta.append(lvlSpan, scoreSpan);
 
   row.append(rankEl, info, meta);
   return row;
@@ -708,7 +708,7 @@ function attachGlobalLeaderboardToVictoryModal(syncPromise, currentLevel) {
       const myIndex = entries.findIndex((e) => e.isMe);
       if (myIndex !== -1) {
         entries[myIndex] = { ...entries[myIndex], ...meEntry };
-        entries.sort((a, b) => (b.totalScore !== a.totalScore ? b.totalScore - a.totalScore : b.level - a.level));
+        entries.sort((a, b) => (b.level !== a.level ? b.level - a.level : b.totalScore - a.totalScore));
       } else if (entries.length === 0) {
         entries.push(meEntry);
       }
@@ -980,8 +980,8 @@ function openFriendsModal() {
     ];
 
     entries.sort((a, b) => {
-      if (b.totalScore !== a.totalScore) return b.totalScore - a.totalScore;
-      return b.level - a.level;
+      if (b.level !== a.level) return b.level - a.level;
+      return b.totalScore - a.totalScore;
     });
 
     entries.forEach((entry, index) => {
