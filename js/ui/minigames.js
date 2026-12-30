@@ -1,7 +1,10 @@
+import { createTileArt } from "./tileArt.js";
+
 const MINIGAME_STORAGE_KEY = "mahjong_arena_minigames_daily";
 
-const BLITZ_SYMBOLS = ["🀄", "🐉", "🏮", "🌸", "🎋", "🪙"];
-const HUNT_DECOYS = ["🏮", "🌸", "🎋", "🪙", "🎴", "🎐", "🪷"];
+const BLITZ_SYMBOLS = ["🀀", "🀄", "🀅", "🀇", "🀐", "🀙"];
+const HUNT_DRAGON_SYMBOL = "🀄";
+const HUNT_DECOYS = ["🀀", "🀁", "🀂", "🀃", "🀇", "🀐", "🀙", "🀆", "🀅"];
 
 function getTodayKey() {
   const d = new Date();
@@ -75,11 +78,11 @@ export function openMinigamesHub(modalRootEl, { onWinSpecial, onConsolation, onU
 
     const title = document.createElement("h2");
     title.className = "modal-title";
-    title.textContent = "🎮 Minigiochi Speciali";
+    title.textContent = "🎮 Minigiochi";
 
     const sub = document.createElement("p");
     sub.className = "modal-message";
-    sub.textContent = "1 tentativo al giorno per gioco. Vinci l'aiuto magico ⚡ Fulmine del Drago o Cornici Profilo esclusive!";
+    sub.textContent = "1 tentativo al giorno per gioco. Vinci ⚡ Fulmine del Drago o Cornici Profilo!";
 
     const list = document.createElement("div");
     list.className = "mg-hub-list";
@@ -186,7 +189,8 @@ export function openMinigamesHub(modalRootEl, { onWinSpecial, onConsolation, onU
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "mg-blitz-tile";
-      btn.textContent = sym;
+      btn.appendChild(createTileArt(sym, 0, false, 1));
+
       btn.addEventListener("click", () => {
         if (finished || matched[idx] || idx === firstIdx) return;
 
@@ -210,7 +214,7 @@ export function openMinigamesHub(modalRootEl, { onWinSpecial, onConsolation, onU
           if (matchedCount >= deck.length) {
             finished = true;
             clearInterval(blitzTimerId);
-            const rewardDesc = onWinSpecial ? onWinSpecial("blitz") : "Premio speciale sbloccato!";
+            const rewardDesc = onWinSpecial ? onWinSpecial("blitz") : "Premio sbloccato!";
             setTimeout(() => {
               renderResult(true, "⚡ Blitz Completato!", rewardDesc);
             }, 260);
@@ -249,8 +253,16 @@ export function openMinigamesHub(modalRootEl, { onWinSpecial, onConsolation, onU
     markPlayed("hunt");
     card.innerHTML = "";
 
-    const decoys = shuffleArray(HUNT_DECOYS).slice(0, 7);
-    const deck = shuffleArray(["🐉", "🐉", ...decoys]);
+    const decoys = shuffleArray(HUNT_DECOYS).slice(0, 7).map((sym) => ({
+      sym,
+      isDragon: false
+    }));
+    const deck = shuffleArray([
+      { sym: HUNT_DRAGON_SYMBOL, isDragon: true },
+      { sym: HUNT_DRAGON_SYMBOL, isDragon: true },
+      ...decoys
+    ]);
+
     let triesLeft = 3;
     let dragonsFound = 0;
     let finished = false;
@@ -267,27 +279,30 @@ export function openMinigamesHub(modalRootEl, { onWinSpecial, onConsolation, onU
     const grid = document.createElement("div");
     grid.className = "mg-hunt-grid";
 
-    deck.forEach((sym) => {
+    deck.forEach((item) => {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "mg-hunt-tile";
-      btn.textContent = "❓";
+      btn.innerHTML = `<span class="mg-hunt-back">?</span>`;
+
       btn.addEventListener("click", () => {
         if (finished || btn.classList.contains("revealed")) return;
         btn.classList.add("revealed");
-        btn.textContent = sym;
+        btn.innerHTML = "";
+        btn.appendChild(createTileArt(item.sym, 0, item.isDragon, 1));
+
         triesLeft -= 1;
         triesBadge.textContent = `Mosse: ${triesLeft}`;
 
-        if (sym === "🐉") {
+        if (item.isDragon) {
           btn.classList.add("dragon");
           dragonsFound += 1;
           if (dragonsFound >= 2) {
             finished = true;
-            const rewardDesc = onWinSpecial ? onWinSpecial("hunt") : "Premio speciale sbloccato!";
+            const rewardDesc = onWinSpecial ? onWinSpecial("hunt") : "Premio sbloccato!";
             setTimeout(() => {
               renderResult(true, "🐉 Doppio Drago d'Oro!", rewardDesc);
-            }, 450);
+            }, 520);
             return;
           }
         }
@@ -301,7 +316,7 @@ export function openMinigamesHub(modalRootEl, { onWinSpecial, onConsolation, onU
               dragonsFound === 1 ? "Quasi! 1 Drago trovato" : "Nessun Drago d'Oro",
               consol
             );
-          }, 550);
+          }, 600);
         }
       });
       grid.appendChild(btn);

@@ -34,7 +34,7 @@ import {
   subscribeToDuels,
   evaluateDuelOutcome
 } from "./services/cloud.js";
-import { t, translateDifficulty, translateCategory } from "./services/i18n.js";
+import { t, translateCategory } from "./services/i18n.js";
 import {
   renderTray,
   renderBoard,
@@ -374,6 +374,7 @@ let matchTimeoutId = null;
 let matchWatchdogId = null;
 let shuffleTimeoutId = null;
 let scoreBumpTimeoutId = null;
+let drainRafId = null;
 let lastMatchAt = 0;
 let comboStreak = 0;
 let levelScore = 0;
@@ -396,6 +397,36 @@ const playerFriendCode = getOrCreateFriendCode();
 let socialState = { friends: [], incomingRequests: [], sentRequests: [] };
 let duelsList = [];
 let refreshFriendsModalFn = null;
+
+function animateVictoryDrainAndScore(fromScore, toScore, onComplete) {
+  cancelAnimationFrame(drainRafId);
+  const duration = 760;
+  const startTs = performance.now();
+  const prevTransition = progressFillEl.style.transition;
+  progressFillEl.style.transition = "none";
+
+  function frame(now) {
+    const p = Math.min(1, (now - startTs) / duration);
+    const eased = 1 - Math.pow(1 - p, 3);
+    const pct = Math.max(0, Math.round((1 - eased) * 100));
+    const currentScore = Math.round(fromScore + (toScore - fromScore) * eased);
+
+    progressFillEl.style.height = `${pct}%`;
+    progressFillEl.style.setProperty("--progress-pct", `${pct}%`);
+    updateProgressTicks(pct);
+    scoreEl.textContent = String(currentScore);
+
+    if (p < 1) {
+      drainRafId = requestAnimationFrame(frame);
+    } else {
+      progressFillEl.style.transition = prevTransition;
+      scoreEl.textContent = String(toScore);
+      if (typeof onComplete === "function") onComplete();
+    }
+  }
+
+  drainRafId = requestAnimationFrame(frame);
+}
 
 function getSavedMagicCharges() {
   try {
@@ -558,6 +589,7 @@ function readPausedSession() {
 function abortMatchToHome(showExpiredModal = false) {
   clearInterval(timerId);
   timerId = null;
+  cancelAnimationFrame(drainRafId);
   clearTimeout(matchTimeoutId);
   clearTimeout(matchWatchdogId);
   clearTimeout(shuffleTimeoutId);
@@ -605,6 +637,7 @@ function abortMatchToHome(showExpiredModal = false) {
 }
 
 function returnToMainMenu() {
+  cancelAnimationFrame(drainRafId);
   if (activeDuel) {
     activeDuel = null;
     if (levelInputEl) levelInputEl.disabled = false;
@@ -1080,10 +1113,6 @@ function applyTranslations() {
   const pwaBtn = document.getElementById("btn-pwa-install");
   if (pwaBtn) pwaBtn.textContent = t("pwaInstall");
 
-  if (state && badgeEl && !activeDuel) {
-    badgeEl.textContent = translateDifficulty(state.info.cls || state.info.label);
-  }
-
   syncHomeLevelInfo();
   syncPlayerProfileUI();
 }
@@ -1131,6 +1160,7 @@ function loadDuelRound(roundIndex) {
   if (!boardCfg) return;
 
   activeDuel.roundIndex = roundIndex;
+  cancelAnimationFrame(drainRafId);
   closeTour(false);
   clearTimeout(matchTimeoutId);
   clearTimeout(matchWatchdogId);
@@ -1154,8 +1184,11 @@ function loadDuelRound(roundIndex) {
     levelInputEl.disabled = true;
   }
 
-  badgeEl.textContent = `⚔️ R${roundIndex + 1}/3 · ${boardCfg.label}`;
-  badgeEl.className = `badge ${boardCfg.cls}`;
+  if (badgeEl) {
+    badgeEl.hidden = false;
+    badgeEl.textContent = `⚔️ R${roundIndex + 1}/3`;
+    badgeEl.className = "badge medium";
+  }
 
   startTimer();
   syncUI("ok");
@@ -1182,24 +1215,22 @@ async function finishDuelRound(completed) {
   });
 
   const roundNum = activeDuel.roundIndex + 1;
-  const boardCfg = activeDuel.duelData.boards[activeDuel.roundIndex];
 
   if (activeDuel.roundIndex < 2) {
-    const nextCfg = activeDuel.duelData.boards[activeDuel.roundIndex + 1];
     showModal(modalRootEl, {
       variant: completed ? "victory" : "default",
-      badgeText: `⚔️ Duello · Round ${roundNum}/3 (${boardCfg.label})`,
+      badgeText: `⚔️ Duello · Round ${roundNum}/3`,
       title: completed ? "Round completato!" : "Tavola bloccata",
       message: completed
-        ? `Tempo: ${formatTime(timerSeconds)} · Bonus velocità: +${timeBonus} pt · Prossimo: ${nextCfg.label}`
-        : `Nessuna mossa rimasta (0 pt in questo round). Prossimo: ${nextCfg.label}`,
+        ? `Tempo: ${formatTime(timerSeconds)} · Bonus velocità: +${timeBonus} pt`
+        : "Nessuna mossa rimasta (0 pt in questo round).",
       scoreCounter: {
         label: `Punti Round ${roundNum}`,
         value: roundScore
       },
       actions: [
         {
-          label: `Round ${roundNum + 1}/3 (${nextCfg.label})`,
+          label: `Round ${roundNum + 1}/3`,
           primary: true,
           onClick: () => loadDuelRound(activeDuel.roundIndex + 1)
         }
@@ -1223,7 +1254,7 @@ async function finishDuelRound(completed) {
   if (!outcome) {
     showModal(modalRootEl, {
       variant: "victory",
-      badgeText: "⚔️ Duello 1vs1 · 3/3 Completati",
+      badgeText: "⚔️ Duello · 3/3 Completati",
       title: "Sfida completata!",
       message: `In attesa che ${duelSnapshot.opponentName} completi le sue 3 tavole. Troverai il verdetto nella sezione Duelli.`,
       scoreCounter: {
@@ -1294,7 +1325,7 @@ function openFriendsModal(initialTab = "friends") {
 
   const title = document.createElement("h2");
   title.className = "modal-title";
-  title.textContent = activeTab === "duels" ? "⚔️ Duelli 1vs1" : t("friendsTitle");
+  title.textContent = activeTab === "duels" ? "⚔️ Duelli" : t("friendsTitle");
 
   const tabsBar = document.createElement("div");
   tabsBar.className = "friends-tabs";
@@ -1398,7 +1429,7 @@ function openFriendsModal(initialTab = "friends") {
     activeTab = nextTab;
     title.textContent =
       activeTab === "duels"
-        ? "⚔️ Duelli 1vs1"
+        ? "⚔️ Duelli"
         : activeTab === "leaderboard"
           ? "🏆 Classifica Amici"
           : t("friendsTitle");
@@ -1522,8 +1553,7 @@ function openFriendsModal(initialTab = "friends") {
 
       const boardsLine = document.createElement("div");
       boardsLine.className = "duel-boards-line";
-      const labels = (duel.boards || []).map((b) => b.label).join(" · ");
-      boardsLine.textContent = `3 Tavole: ${labels} · Aiuti bloccati`;
+      boardsLine.textContent = "3 Tavole casuali · Aiuti bloccati";
 
       box.append(top, boardsLine);
 
@@ -1682,7 +1712,7 @@ function openFriendsModal(initialTab = "friends") {
         const duelBtn = document.createElement("button");
         duelBtn.type = "button";
         duelBtn.className = "friend-btn-sm friend-btn-duel";
-        duelBtn.title = "Sfida 1vs1 (3 tavole)";
+        duelBtn.title = "Sfida (3 tavole)";
         duelBtn.textContent = "⚔️";
         duelBtn.addEventListener("click", async () => {
           duelBtn.disabled = true;
@@ -2558,14 +2588,14 @@ function syncUI(status = "ok") {
     clearSavedSessionPause();
     clearHintRings();
 
+    const baseScore = levelScore;
     const timeBonus = calculateTimeBonus(totalLevelTiles, timerSeconds);
-    levelScore += timeBonus;
-    addTotalScore(levelScore);
-    scoreEl.textContent = String(levelScore);
+    const finalScore = baseScore + timeBonus;
+    levelScore = finalScore;
+    addTotalScore(finalScore);
 
     const rewardPower = grantCompletionReward();
     const rewardLabel = t(rewardPower) || POWER_LABELS[rewardPower] || rewardPower;
-    const diffLabel = translateDifficulty(state.info.cls || state.info.label);
 
     saveLevelCompletion(state.level, {
       timeSeconds: timerSeconds,
@@ -2575,24 +2605,25 @@ function syncUI(status = "ok") {
 
     const nextLevel = Math.min(TOTAL_LEVELS, state.level + 1);
     const syncPromise = pushProfileToCloud(nextLevel);
-
     const timeMsg = `Tempo: ${formatTime(timerSeconds)} · Bonus velocità: +${timeBonus} pt`;
 
-    showModal(modalRootEl, {
-      variant: "victory",
-      badgeText: `${t("completed")} · ${diffLabel}`,
-      title: playerName ? t("victoryTitleNamed", { name: playerName }) : t("victoryTitle"),
-      message: `${timeMsg} · ${t("rewardUnlocked", { r: rewardLabel })}`,
-      scoreCounter: {
-        label: t("scoreLabel"),
-        value: levelScore
-      },
-      actions: [
-        { label: `${t("level")} ${nextLevel}`, primary: true, onClick: () => loadLevel(nextLevel, true) }
-      ]
-    });
+    animateVictoryDrainAndScore(baseScore, finalScore, () => {
+      showModal(modalRootEl, {
+        variant: "victory",
+        badgeText: t("completed"),
+        title: playerName ? t("victoryTitleNamed", { name: playerName }) : t("victoryTitle"),
+        message: `${timeMsg} · ${t("rewardUnlocked", { r: rewardLabel })}`,
+        scoreCounter: {
+          label: t("scoreLabel"),
+          value: finalScore
+        },
+        actions: [
+          { label: `${t("level")} ${nextLevel}`, primary: true, onClick: () => loadLevel(nextLevel, true) }
+        ]
+      });
 
-    attachGlobalLeaderboardToVictoryModal(syncPromise, nextLevel);
+      attachGlobalLeaderboardToVictoryModal(syncPromise, nextLevel);
+    });
   } else if (status === "tray_full") {
     clearInterval(timerId);
     timerId = null;
@@ -2739,6 +2770,7 @@ function handleShuffle() {
 
 function loadLevel(level, forceNewSeed = false) {
   activeDuel = null;
+  cancelAnimationFrame(drainRafId);
   if (levelInputEl) levelInputEl.disabled = false;
   closeTour(false);
   clearTimeout(matchTimeoutId);
@@ -2764,8 +2796,10 @@ function loadLevel(level, forceNewSeed = false) {
   pushProfileToCloud(state.level);
 
   levelInputEl.value = String(state.level);
-  badgeEl.textContent = translateDifficulty(state.info.cls || state.info.label);
-  badgeEl.className = `badge ${state.info.cls}`;
+  if (badgeEl) {
+    badgeEl.hidden = true;
+    badgeEl.textContent = "";
+  }
 
   startTimer();
   syncUI("ok");

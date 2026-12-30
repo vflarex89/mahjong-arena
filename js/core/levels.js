@@ -7,66 +7,53 @@ export const SYMBOLS = [
   "🀙", "🀚", "🀛", "🀜", "🀝", "🀞", "🀟", "🀠", "🀡"
 ];
 
-const MIN_TILES = 30;
+const MIN_TILES = 44;
 const MAX_TILES = 100;
 
 const DIFFICULTY_TIERS = [
   {
-    cls: "easy",
-    label: "Facile",
-    minLevel: 1,
-    maxLevel: 5,
-    minTiles: 30,
-    maxTiles: 40,
-    cols: 5,
-    rows: 5,
-    layers: 3,
-    symbolCap: 12,
-    peelTopBias: 0.78
-  },
-  {
     cls: "medium",
     label: "Intermedio",
-    minLevel: 6,
-    maxLevel: 15,
-    minTiles: 42,
-    maxTiles: 56,
+    minLevel: 1,
+    maxLevel: 10,
+    minTiles: 44,
+    maxTiles: 58,
     cols: 6,
     rows: 6,
     layers: 3,
-    symbolCap: 18,
-    peelTopBias: 0.62
+    symbolCap: 22,
+    peelTopBias: 0.42
   },
   {
     cls: "hard",
     label: "Difficile",
-    minLevel: 16,
-    maxLevel: 30,
-    minTiles: 58,
+    minLevel: 11,
+    maxLevel: 25,
+    minTiles: 60,
     maxTiles: 74,
     cols: 6,
     rows: 7,
     layers: 4,
-    symbolCap: 24,
-    peelTopBias: 0.48
+    symbolCap: 27,
+    peelTopBias: 0.32
   },
   {
     cls: "super-hard",
     label: "Super Difficile",
-    minLevel: 31,
-    maxLevel: 50,
+    minLevel: 26,
+    maxLevel: 45,
     minTiles: 76,
     maxTiles: 88,
     cols: 7,
     rows: 7,
     layers: 4,
-    symbolCap: 28,
-    peelTopBias: 0.36
+    symbolCap: 31,
+    peelTopBias: 0.22
   },
   {
     cls: "extreme",
     label: "Estremo",
-    minLevel: 51,
+    minLevel: 46,
     maxLevel: TOTAL_LEVELS,
     minTiles: 90,
     maxTiles: 100,
@@ -74,7 +61,7 @@ const DIFFICULTY_TIERS = [
     rows: 7,
     layers: 5,
     symbolCap: 34,
-    peelTopBias: 0.25
+    peelTopBias: 0.14
   }
 ];
 
@@ -115,7 +102,7 @@ export function getLevelTileCount(level, tier = null, rng = null) {
 function getLayerTargets(count, layers) {
   const weights = [];
   for (let z = 0; z < layers; z++) {
-    weights.push(Math.pow(0.62, z));
+    weights.push(Math.pow(0.64, z));
   }
   const sum = weights.reduce((a, b) => a + b, 0);
   const targets = weights.map((w) => Math.max(4, Math.floor((count * w) / sum)));
