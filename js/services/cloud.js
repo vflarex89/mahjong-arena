@@ -10,6 +10,7 @@ import {
   onSnapshot,
   query,
   where,
+  orderBy,
   limit,
   arrayUnion,
   arrayRemove,
@@ -240,6 +241,55 @@ function sortByRank(a, b) {
   const scoreDiff = (Number(b.totalScore) || 0) - (Number(a.totalScore) || 0);
   if (scoreDiff !== 0) return scoreDiff;
   return (Number(b.level) || 1) - (Number(a.level) || 1);
+}
+
+export async function fetchGlobalLeaderboard(maxResults = 15) {
+  if (!db) return [];
+  const players = [];
+
+  try {
+    const q = query(
+      collection(db, "players"),
+      orderBy("totalScore", "desc"),
+      limit(maxResults)
+    );
+    const snap = await getDocs(q);
+    snap.forEach((docSnap) => {
+      const data = docSnap.data() || {};
+      if (!data.name) return;
+      players.push({
+        code: docSnap.id,
+        name: data.name,
+        avatarId: data.avatarId || "dragon",
+        nationality: data.nationality || "WORLD",
+        level: Math.max(1, Number(data.level) || 1),
+        totalScore: Math.max(0, Math.floor(Number(data.totalScore) || 0))
+      });
+    });
+  } catch {}
+
+  if (players.length === 0) {
+    try {
+      const fallbackSnap = await getDocs(query(collection(db, "players"), limit(40)));
+      fallbackSnap.forEach((docSnap) => {
+        const data = docSnap.data() || {};
+        if (!data.name) return;
+        players.push({
+          code: docSnap.id,
+          name: data.name,
+          avatarId: data.avatarId || "dragon",
+          nationality: data.nationality || "WORLD",
+          level: Math.max(1, Number(data.level) || 1),
+          totalScore: Math.max(0, Math.floor(Number(data.totalScore) || 0))
+        });
+      });
+    } catch {
+      return [];
+    }
+  }
+
+  players.sort(sortByRank);
+  return players.slice(0, maxResults);
 }
 
 export async function fetchSocialSnapshot(myCode) {

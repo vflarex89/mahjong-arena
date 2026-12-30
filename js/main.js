@@ -26,6 +26,7 @@ import {
   acceptFriendRequest,
   declineFriendRequest,
   removeFriend,
+  fetchGlobalLeaderboard,
   fetchSocialSnapshot,
   subscribeToSocial
 } from "./services/cloud.js";
@@ -607,8 +608,8 @@ function getSavedAvatarId() {
 }
 
 function pushProfileToCloud(levelOverride = null) {
-  if (!playerName) return;
-  syncPlayerProfileToCloud({
+  if (!playerName) return Promise.resolve();
+  return syncPlayerProfileToCloud({
     code: playerFriendCode,
     name: playerName,
     avatarId: playerAvatarId,
@@ -616,6 +617,117 @@ function pushProfileToCloud(levelOverride = null) {
     level: levelOverride ?? getLastLevel(),
     totalScore: playerTotalScore
   });
+}
+
+function buildLeaderboardRowEl(entry, rankLabel) {
+  const avatar = getAvatarById(entry.avatarId);
+  const nat = getNationalityByCode(entry.nationality);
+
+  const row = document.createElement("div");
+  row.className = "leaderboard-row";
+  if (entry.isMe) row.classList.add("is-me");
+
+  const rankEl = document.createElement("span");
+  rankEl.className = "leaderboard-rank";
+  rankEl.textContent = rankLabel;
+
+  const info = document.createElement("div");
+  info.className = "friend-info";
+  info.innerHTML = `<span class="avatar-mini">${avatar.svg}</span><span class="player-flag" title="${nat.label}">${nat.svg}</span><span class="friend-name"></span>`;
+  info.querySelector(".friend-name").textContent = entry.isMe ? `${entry.name} (Tu)` : entry.name;
+
+  const meta = document.createElement("div");
+  meta.className = "leaderboard-meta";
+  const scoreSpan = document.createElement("span");
+  scoreSpan.className = "leaderboard-score";
+  scoreSpan.textContent = `${entry.totalScore.toLocaleString("it-IT")} pt`;
+  const lvlSpan = document.createElement("span");
+  lvlSpan.className = "leaderboard-level";
+  lvlSpan.textContent = `Liv. ${entry.level}`;
+  meta.append(scoreSpan, lvlSpan);
+
+  row.append(rankEl, info, meta);
+  return row;
+}
+
+function attachGlobalLeaderboardToVictoryModal(syncPromise, currentLevel) {
+  const card = modalRootEl.querySelector(".modal-card");
+  if (!card) return;
+
+  const box = document.createElement("div");
+  box.className = "global-lb-box";
+
+  const header = document.createElement("div");
+  header.className = "global-lb-header";
+  header.textContent = "🌍 Classifica Globale";
+
+  const list = document.createElement("div");
+  list.className = "global-lb-list";
+
+  const loading = document.createElement("div");
+  loading.className = "global-lb-loading";
+  loading.textContent = "Caricamento classifica...";
+  list.appendChild(loading);
+
+  box.append(header, list);
+
+  const actionsEl = card.querySelector(".modal-actions");
+  if (actionsEl) {
+    card.insertBefore(box, actionsEl);
+  } else {
+    card.appendChild(box);
+  }
+
+  const meEntry = {
+    code: playerFriendCode,
+    name: playerName || "Tu",
+    avatarId: playerAvatarId,
+    nationality: playerNationality,
+    level: Math.max(1, Number(currentLevel) || getLastLevel()),
+    totalScore: playerTotalScore,
+    isMe: true
+  };
+
+  Promise.resolve(syncPromise)
+    .catch(() => {})
+    .then(() => fetchGlobalLeaderboard(15))
+    .then((rows) => {
+      if (!box.isConnected) return;
+      list.innerHTML = "";
+
+      const entries = (Array.isArray(rows) ? rows : []).map((r) => ({
+        code: r.code,
+        name: r.name || r.code,
+        avatarId: r.avatarId,
+        nationality: r.nationality,
+        level: Math.max(1, Number(r.level) || 1),
+        totalScore: Math.max(0, Math.floor(Number(r.totalScore) || 0)),
+        isMe: r.code === playerFriendCode
+      }));
+
+      const myIndex = entries.findIndex((e) => e.isMe);
+      if (myIndex !== -1) {
+        entries[myIndex] = { ...entries[myIndex], ...meEntry };
+        entries.sort((a, b) => (b.totalScore !== a.totalScore ? b.totalScore - a.totalScore : b.level - a.level));
+      } else if (entries.length === 0) {
+        entries.push(meEntry);
+      }
+
+      entries.forEach((entry, idx) => {
+        const rank = idx + 1;
+        const label = rank === 1 ? "🥇" : rank === 2 ? "🥈" : rank === 3 ? "🥉" : `#${rank}`;
+        list.appendChild(buildLeaderboardRowEl(entry, label));
+      });
+
+      const includedMe = entries.some((e) => e.isMe);
+      if (!includedMe) {
+        const sep = document.createElement("div");
+        sep.className = "global-lb-sep";
+        sep.textContent = "•••";
+        list.appendChild(sep);
+        list.appendChild(buildLeaderboardRowEl(meEntry, "—"));
+      }
+    });
 }
 
 function savePlayerProfile(name, avatarId) {
@@ -874,34 +986,8 @@ function openFriendsModal() {
 
     entries.forEach((entry, index) => {
       const rank = index + 1;
-      const avatar = getAvatarById(entry.avatarId);
-      const nat = getNationalityByCode(entry.nationality);
-
-      const row = document.createElement("div");
-      row.className = "leaderboard-row";
-      if (entry.isMe) row.classList.add("is-me");
-
-      const rankEl = document.createElement("span");
-      rankEl.className = "leaderboard-rank";
-      rankEl.textContent = rank === 1 ? "🥇" : rank === 2 ? "🥈" : rank === 3 ? "🥉" : `#${rank}`;
-
-      const info = document.createElement("div");
-      info.className = "friend-info";
-      info.innerHTML = `<span class="avatar-mini">${avatar.svg}</span><span class="player-flag" title="${nat.label}">${nat.svg}</span><span class="friend-name"></span>`;
-      info.querySelector(".friend-name").textContent = entry.isMe ? `${entry.name} (Tu)` : entry.name;
-
-      const meta = document.createElement("div");
-      meta.className = "leaderboard-meta";
-      const scoreSpan = document.createElement("span");
-      scoreSpan.className = "leaderboard-score";
-      scoreSpan.textContent = `${entry.totalScore.toLocaleString("it-IT")} pt`;
-      const lvlSpan = document.createElement("span");
-      lvlSpan.className = "leaderboard-level";
-      lvlSpan.textContent = `Liv. ${entry.level}`;
-      meta.append(scoreSpan, lvlSpan);
-
-      row.append(rankEl, info, meta);
-      leaderboardList.appendChild(row);
+      const label = rank === 1 ? "🥇" : rank === 2 ? "🥈" : rank === 3 ? "🥉" : `#${rank}`;
+      leaderboardList.appendChild(buildLeaderboardRowEl(entry, label));
     });
 
     if (socialState.friends.length === 0) {
@@ -1856,7 +1942,7 @@ function syncUI(status = "ok") {
     });
 
     const nextLevel = Math.min(TOTAL_LEVELS, state.level + 1);
-    pushProfileToCloud(nextLevel);
+    const syncPromise = pushProfileToCloud(nextLevel);
 
     const timeMsg = `Tempo: ${formatTime(timerSeconds)} · Bonus velocità: +${timeBonus} pt`;
 
@@ -1873,6 +1959,8 @@ function syncUI(status = "ok") {
         { label: `${t("level")} ${nextLevel}`, primary: true, onClick: () => loadLevel(nextLevel, true) }
       ]
     });
+
+    attachGlobalLeaderboardToVictoryModal(syncPromise, nextLevel);
   } else if (status === "tray_full") {
     clearInterval(timerId);
     timerId = null;
