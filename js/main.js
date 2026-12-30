@@ -28,7 +28,11 @@ import {
   removeFriend,
   fetchGlobalLeaderboard,
   fetchSocialSnapshot,
-  subscribeToSocial
+  subscribeToSocial,
+  createDuelChallenge,
+  submitDuelResult,
+  subscribeToDuels,
+  evaluateDuelOutcome
 } from "./services/cloud.js";
 import { t, translateDifficulty, translateCategory } from "./services/i18n.js";
 import {
@@ -358,6 +362,7 @@ let tickEls = [];
 let tourState = null;
 let isPausedByBackground = false;
 let pausedAtMs = 0;
+let activeDuel = null;
 
 let charges = getSavedCharges();
 let playerName = getSavedUsername();
@@ -367,6 +372,7 @@ const playerNationality = detectUserNationality();
 const playerFriendCode = getOrCreateFriendCode();
 
 let socialState = { friends: [], incomingRequests: [], sentRequests: [] };
+let duelsList = [];
 let refreshFriendsModalFn = null;
 
 function getSavedTotalScore() {
@@ -404,7 +410,7 @@ function clearSavedSessionPause() {
 }
 
 function savePausedSession(nowMs = Date.now()) {
-  if (!state || state.isResolvingMatch) return;
+  if (!state || state.isResolvingMatch || activeDuel) return;
   const isHomeVisible = homeScreenEl && !homeScreenEl.classList.contains("hidden");
   if (isHomeVisible) return;
 
@@ -444,6 +450,7 @@ function abortMatchToHome(showExpiredModal = false) {
   clearHintRings();
   boardEl.classList.remove("shuffling");
 
+  activeDuel = null;
   state = null;
   hintIds = [];
   comboStreak = 0;
@@ -453,6 +460,7 @@ function abortMatchToHome(showExpiredModal = false) {
   isPausedByBackground = false;
   clearSavedSessionPause();
 
+  if (levelInputEl) levelInputEl.disabled = false;
   syncHomeLevelInfo();
 
   if (homeScreenEl) {
@@ -483,7 +491,15 @@ function abortMatchToHome(showExpiredModal = false) {
 }
 
 function returnToMainMenu() {
-  pauseActiveMatch();
+  if (activeDuel) {
+    activeDuel = null;
+    if (levelInputEl) levelInputEl.disabled = false;
+    clearInterval(timerId);
+    timerId = null;
+    state = null;
+  } else {
+    pauseActiveMatch();
+  }
   closeTour(false);
   clearHintRings();
   syncHomeLevelInfo();
@@ -493,7 +509,7 @@ function returnToMainMenu() {
 }
 
 function pauseActiveMatch() {
-  if (!state || isPausedByBackground) return;
+  if (!state || isPausedByBackground || activeDuel) return;
   const isHomeVisible = homeScreenEl && !homeScreenEl.classList.contains("hidden");
   if (isHomeVisible) return;
 
@@ -504,6 +520,7 @@ function pauseActiveMatch() {
 }
 
 function resumeOrExpirePausedMatch() {
+  if (activeDuel) return;
   if (!isPausedByBackground && !state) {
     const saved = readPausedSession();
     if (!saved) return;
@@ -810,7 +827,7 @@ function applyTranslations() {
   const pwaBtn = document.getElementById("btn-pwa-install");
   if (pwaBtn) pwaBtn.textContent = t("pwaInstall");
 
-  if (state && badgeEl) {
+  if (state && badgeEl && !activeDuel) {
     badgeEl.textContent = translateDifficulty(state.info.cls || state.info.label);
   }
 
@@ -818,23 +835,195 @@ function applyTranslations() {
   syncPlayerProfileUI();
 }
 
+function getPendingDuelsCount() {
+  return duelsList.filter((d) => d.status !== "completed" && !d.results?.[playerFriendCode]).length;
+}
+
 function syncFriendsBadgeUI() {
   if (!homeFriendsDotEl) return;
-  const count = socialState.incomingRequests.length;
+  const count = socialState.incomingRequests.length + getPendingDuelsCount();
   homeFriendsDotEl.textContent = String(count);
   homeFriendsDotEl.hidden = count <= 0;
 }
 
-function openFriendsModal() {
+function startDuelSession(duel) {
+  if (!duel || !Array.isArray(duel.boards) || duel.boards.length < 3) return;
+  const opponentCode = duel.participants.find((c) => c !== playerFriendCode);
+  const opponent = duel.players?.[opponentCode] || { name: opponentCode || "Avversario" };
+
+  activeDuel = {
+    duelId: duel.id,
+    duelData: duel,
+    opponentCode,
+    opponentName: opponent.name || opponentCode,
+    roundIndex: 0,
+    rounds: []
+  };
+
+  refreshFriendsModalFn = null;
+  hideModal(modalRootEl);
+  if (homeScreenEl) homeScreenEl.classList.add("hidden");
+  loadDuelRound(0);
+}
+
+function loadDuelRound(roundIndex) {
+  if (!activeDuel) return;
+  const boardCfg = activeDuel.duelData.boards[roundIndex];
+  if (!boardCfg) return;
+
+  activeDuel.roundIndex = roundIndex;
+  closeTour(false);
+  clearTimeout(matchTimeoutId);
+  clearTimeout(matchWatchdogId);
+  clearTimeout(shuffleTimeoutId);
+  clearHintRings();
+  clearSavedSessionPause();
+  isPausedByBackground = false;
+  boardEl.classList.remove("shuffling");
+  hideModal(modalRootEl);
+  hintIds = [];
+  comboStreak = 0;
+  lastMatchAt = 0;
+  levelScore = 0;
+
+  state = createLevelState(boardCfg.level, boardCfg.seed);
+  totalLevelTiles = Math.max(1, state.tiles.length);
+  applyTableTheme(boardCfg.level);
+
+  if (levelInputEl) {
+    levelInputEl.value = String(roundIndex + 1);
+    levelInputEl.disabled = true;
+  }
+
+  badgeEl.textContent = `⚔️ R${roundIndex + 1}/3 · ${boardCfg.label}`;
+  badgeEl.className = `badge ${boardCfg.cls}`;
+
+  startTimer();
+  syncUI("ok");
+}
+
+async function finishDuelRound(completed) {
+  if (!activeDuel) return;
+  clearInterval(timerId);
+  timerId = null;
+  clearHintRings();
+
+  const remaining = state.tiles.filter((tItem) => tItem.state !== "matched").length;
+  const tilesRemoved = Math.max(0, totalLevelTiles - remaining);
+  const timeBonus = completed ? calculateTimeBonus(totalLevelTiles, timerSeconds) : 0;
+  const roundScore = completed ? levelScore + timeBonus : 0;
+  levelScore = roundScore;
+  scoreEl.textContent = String(levelScore);
+
+  activeDuel.rounds.push({
+    completed,
+    score: roundScore,
+    timeSeconds: timerSeconds,
+    tilesRemoved
+  });
+
+  const roundNum = activeDuel.roundIndex + 1;
+  const boardCfg = activeDuel.duelData.boards[activeDuel.roundIndex];
+
+  if (activeDuel.roundIndex < 2) {
+    const nextCfg = activeDuel.duelData.boards[activeDuel.roundIndex + 1];
+    showModal(modalRootEl, {
+      variant: completed ? "victory" : "default",
+      badgeText: `⚔️ Duello · Round ${roundNum}/3 (${boardCfg.label})`,
+      title: completed ? "Round completato!" : "Tavola bloccata",
+      message: completed
+        ? `Tempo: ${formatTime(timerSeconds)} · Bonus velocità: +${timeBonus} pt · Prossimo: ${nextCfg.label}`
+        : `Nessuna mossa rimasta (0 pt in questo round). Prossimo: ${nextCfg.label}`,
+      scoreCounter: {
+        label: `Punti Round ${roundNum}`,
+        value: roundScore
+      },
+      actions: [
+        {
+          label: `Round ${roundNum + 1}/3 (${nextCfg.label})`,
+          primary: true,
+          onClick: () => loadDuelRound(activeDuel.roundIndex + 1)
+        }
+      ]
+    });
+    return;
+  }
+
+  const totalDuelScore = activeDuel.rounds.reduce((acc, r) => acc + (Number(r.score) || 0), 0);
+  const duelSnapshot = activeDuel;
+  activeDuel = null;
+  if (levelInputEl) levelInputEl.disabled = false;
+
+  const updatedDuel = await submitDuelResult(duelSnapshot.duelId, playerFriendCode, {
+    rounds: duelSnapshot.rounds,
+    totalScore: totalDuelScore
+  });
+
+  const outcome = updatedDuel ? evaluateDuelOutcome(updatedDuel) : null;
+
+  if (!outcome) {
+    showModal(modalRootEl, {
+      variant: "victory",
+      badgeText: "⚔️ Duello 1vs1 · 3/3 Completati",
+      title: "Sfida completata!",
+      message: `In attesa che ${duelSnapshot.opponentName} completi le sue 3 tavole. Troverai il verdetto nella scheda Duelli.`,
+      scoreCounter: {
+        label: "Totale 3 Tavole",
+        value: totalDuelScore
+      },
+      actions: [
+        {
+          label: "Torna al gioco",
+          primary: true,
+          onClick: () => loadLevel(getLastLevel(), false)
+        }
+      ]
+    });
+    return;
+  }
+
+  const myWins = outcome.roundsWon[playerFriendCode] || 0;
+  const oppWins = outcome.roundsWon[duelSnapshot.opponentCode] || 0;
+  const oppScore = outcome.totalScores[duelSnapshot.opponentCode] || 0;
+  const iWon = outcome.winnerCode === playerFriendCode;
+  const isDraw = outcome.winnerCode === "draw";
+
+  let rewardText = "";
+  if (iWon) {
+    const rewardPower = grantCompletionReward();
+    const rewardLabel = t(rewardPower) || POWER_LABELS[rewardPower] || rewardPower;
+    rewardText = ` · Premio: +1 ${rewardLabel}!`;
+  }
+
+  showModal(modalRootEl, {
+    variant: iWon ? "victory" : "default",
+    badgeText: `⚔️ Duello vs ${duelSnapshot.opponentName}`,
+    title: iWon ? "🏆 Hai vinto il duello!" : isDraw ? "🤝 Pareggio!" : "Hai perso il duello",
+    message: `Round: ${myWins} - ${oppWins} · Punti: ${totalDuelScore.toLocaleString("it-IT")} vs ${oppScore.toLocaleString("it-IT")}${rewardText}`,
+    scoreCounter: {
+      label: "Tuo Totale",
+      value: totalDuelScore
+    },
+    actions: [
+      {
+        label: "Torna al gioco",
+        primary: true,
+        onClick: () => loadLevel(getLastLevel(), false)
+      }
+    ]
+  });
+}
+
+function openFriendsModal(initialTab = "leaderboard") {
   if (!playerName) {
-    openProfileModal(() => openFriendsModal(), true);
+    openProfileModal(() => openFriendsModal(initialTab), true);
     return;
   }
 
   pushProfileToCloud();
   hideModal(modalRootEl);
 
-  let activeTab = "leaderboard";
+  let activeTab = initialTab;
   let lastSearchResults = [];
   let hasSearched = false;
 
@@ -853,26 +1042,35 @@ function openFriendsModal() {
 
   const tabLeaderboardBtn = document.createElement("button");
   tabLeaderboardBtn.type = "button";
-  tabLeaderboardBtn.className = "friends-tab-btn active";
+  tabLeaderboardBtn.className = "friends-tab-btn";
   tabLeaderboardBtn.textContent = "🏆 Classifica";
+
+  const tabDuelsBtn = document.createElement("button");
+  tabDuelsBtn.type = "button";
+  tabDuelsBtn.className = "friends-tab-btn";
+  tabDuelsBtn.textContent = "⚔️ Duelli";
 
   const tabFriendsBtn = document.createElement("button");
   tabFriendsBtn.type = "button";
   tabFriendsBtn.className = "friends-tab-btn";
   tabFriendsBtn.textContent = "👥 Amici";
 
-  tabsBar.append(tabLeaderboardBtn, tabFriendsBtn);
+  tabsBar.append(tabLeaderboardBtn, tabDuelsBtn, tabFriendsBtn);
 
   const leaderboardView = document.createElement("div");
   leaderboardView.className = "friends-tab-panel";
-
   const leaderboardList = document.createElement("div");
   leaderboardList.className = "leaderboard-list";
   leaderboardView.appendChild(leaderboardList);
 
+  const duelsView = document.createElement("div");
+  duelsView.className = "friends-tab-panel";
+  const duelsListEl = document.createElement("div");
+  duelsListEl.className = "duels-list";
+  duelsView.appendChild(duelsListEl);
+
   const friendsView = document.createElement("div");
   friendsView.className = "friends-tab-panel";
-  friendsView.style.display = "none";
 
   const searchRow = document.createElement("div");
   searchRow.className = "friend-add-row";
@@ -940,8 +1138,10 @@ function openFriendsModal() {
   function setTab(nextTab) {
     activeTab = nextTab;
     tabLeaderboardBtn.classList.toggle("active", activeTab === "leaderboard");
+    tabDuelsBtn.classList.toggle("active", activeTab === "duels");
     tabFriendsBtn.classList.toggle("active", activeTab === "friends");
     leaderboardView.style.display = activeTab === "leaderboard" ? "flex" : "none";
+    duelsView.style.display = activeTab === "duels" ? "flex" : "none";
     friendsView.style.display = activeTab === "friends" ? "flex" : "none";
     if (activeTab === "friends") {
       requestAnimationFrame(() => searchInput.focus());
@@ -949,6 +1149,7 @@ function openFriendsModal() {
   }
 
   tabLeaderboardBtn.addEventListener("click", () => setTab("leaderboard"));
+  tabDuelsBtn.addEventListener("click", () => setTab("duels"));
   tabFriendsBtn.addEventListener("click", () => setTab("friends"));
 
   function renderLeaderboard() {
@@ -995,6 +1196,87 @@ function openFriendsModal() {
       hint.className = "friend-empty";
       hint.textContent = "Aggiungi amici dalla scheda Amici per sfidarli in classifica!";
       leaderboardList.appendChild(hint);
+    }
+  }
+
+  function renderDuels() {
+    duelsListEl.innerHTML = "";
+    if (duelsList.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "friend-empty";
+      empty.textContent = "Nessun duello attivo. Vai su Amici e premi ⚔️ per sfidare qualcuno su 3 tavole (senza aiuti)!";
+      duelsListEl.appendChild(empty);
+      return;
+    }
+
+    for (const duel of duelsList) {
+      const opponentCode = (duel.participants || []).find((c) => c !== playerFriendCode);
+      const opponent = duel.players?.[opponentCode] || { name: opponentCode || "Avversario" };
+      const avatar = getAvatarById(opponent.avatarId);
+      const nat = getNationalityByCode(opponent.nationality);
+      const myRes = duel.results?.[playerFriendCode];
+      const oppRes = duel.results?.[opponentCode];
+      const outcome = evaluateDuelOutcome(duel);
+
+      const box = document.createElement("div");
+      box.className = "duel-card";
+
+      const top = document.createElement("div");
+      top.className = "duel-card-top";
+
+      const info = document.createElement("div");
+      info.className = "friend-info";
+      info.innerHTML = `<span class="avatar-mini">${avatar.svg}</span><span class="player-flag" title="${nat.label}">${nat.svg}</span><span class="friend-name"></span>`;
+      info.querySelector(".friend-name").textContent = `vs ${opponent.name || opponentCode}`;
+
+      const right = document.createElement("div");
+      right.className = "friend-row-actions";
+
+      if (!myRes) {
+        const playBtn = document.createElement("button");
+        playBtn.type = "button";
+        playBtn.className = "friend-btn-sm friend-btn-accept";
+        playBtn.textContent = "Gioca";
+        playBtn.addEventListener("click", () => startDuelSession(duel));
+        right.appendChild(playBtn);
+      } else if (!outcome) {
+        const waitTag = document.createElement("span");
+        waitTag.className = "duel-badge wait";
+        waitTag.textContent = "In attesa...";
+        right.appendChild(waitTag);
+      } else {
+        const iWon = outcome.winnerCode === playerFriendCode;
+        const isDraw = outcome.winnerCode === "draw";
+        const resTag = document.createElement("span");
+        resTag.className = `duel-badge ${iWon ? "win" : isDraw ? "draw" : "lose"}`;
+        resTag.textContent = iWon ? "🏆 Vinto" : isDraw ? "🤝 Pari" : "Perso";
+        right.appendChild(resTag);
+      }
+
+      top.append(info, right);
+
+      const boardsLine = document.createElement("div");
+      boardsLine.className = "duel-boards-line";
+      const labels = (duel.boards || []).map((b) => b.label).join(" · ");
+      boardsLine.textContent = `3 Tavole: ${labels} · Aiuti bloccati`;
+
+      box.append(top, boardsLine);
+
+      if (outcome) {
+        const myWins = outcome.roundsWon[playerFriendCode] || 0;
+        const oppWins = outcome.roundsWon[opponentCode] || 0;
+        const summary = document.createElement("div");
+        summary.className = "duel-summary";
+        summary.textContent = `Round ${myWins}-${oppWins} · Punti: ${(myRes?.totalScore || 0).toLocaleString("it-IT")} vs ${(oppRes?.totalScore || 0).toLocaleString("it-IT")}`;
+        box.appendChild(summary);
+      } else if (myRes) {
+        const summary = document.createElement("div");
+        summary.className = "duel-summary";
+        summary.textContent = `Tuo punteggio: ${(myRes.totalScore || 0).toLocaleString("it-IT")} pt`;
+        box.appendChild(summary);
+      }
+
+      duelsListEl.appendChild(box);
     }
   }
 
@@ -1066,9 +1348,12 @@ function openFriendsModal() {
 
   function renderLists() {
     const reqCount = socialState.incomingRequests.length;
+    const duelCount = getPendingDuelsCount();
+    tabDuelsBtn.textContent = duelCount > 0 ? `⚔️ Duelli (${duelCount})` : "⚔️ Duelli";
     tabFriendsBtn.textContent = reqCount > 0 ? `👥 Amici (${reqCount})` : "👥 Amici";
 
     renderLeaderboard();
+    renderDuels();
     renderSearchResults();
 
     reqList.innerHTML = "";
@@ -1129,9 +1414,30 @@ function openFriendsModal() {
         const rowActions = document.createElement("div");
         rowActions.className = "friend-row-actions";
 
-        const lvl = document.createElement("span");
-        lvl.className = "friend-level";
-        lvl.textContent = `Liv. ${Math.max(1, Number(friend.level) || 1)}`;
+        const duelBtn = document.createElement("button");
+        duelBtn.type = "button";
+        duelBtn.className = "friend-btn-sm friend-btn-duel";
+        duelBtn.title = "Sfida 1vs1 (3 tavole)";
+        duelBtn.textContent = "⚔️";
+        duelBtn.addEventListener("click", async () => {
+          duelBtn.disabled = true;
+          duelBtn.textContent = "...";
+          const created = await createDuelChallenge(
+            {
+              code: playerFriendCode,
+              name: playerName,
+              avatarId: playerAvatarId,
+              nationality: playerNationality
+            },
+            friend
+          );
+          if (created) {
+            startDuelSession(created);
+          } else {
+            duelBtn.disabled = false;
+            duelBtn.textContent = "⚔️";
+          }
+        });
 
         const remBtn = document.createElement("button");
         remBtn.type = "button";
@@ -1140,7 +1446,7 @@ function openFriendsModal() {
         remBtn.textContent = "✕";
         remBtn.addEventListener("click", () => removeFriend(playerFriendCode, friend.code));
 
-        rowActions.append(lvl, remBtn);
+        rowActions.append(duelBtn, remBtn);
         row.append(info, rowActions);
         friendsList.appendChild(row);
       }
@@ -1169,9 +1475,10 @@ function openFriendsModal() {
   });
 
   refreshFriendsModalFn = renderLists;
-  card.append(title, tabsBar, leaderboardView, friendsView, actions);
+  card.append(title, tabsBar, leaderboardView, duelsView, friendsView, actions);
   backdrop.appendChild(card);
   modalRootEl.appendChild(backdrop);
+  setTab(activeTab);
   renderLists();
 
   fetchSocialSnapshot(playerFriendCode).then((fresh) => {
@@ -1530,11 +1837,19 @@ function initHomeScreen() {
     }
   });
 
+  subscribeToDuels(playerFriendCode, (nextDuels) => {
+    duelsList = nextDuels;
+    syncFriendsBadgeUI();
+    if (typeof refreshFriendsModalFn === "function") {
+      refreshFriendsModalFn();
+    }
+  });
+
   if (btnHomeProfileEl) {
     btnHomeProfileEl.addEventListener("click", () => openProfileModal(null, false));
   }
   if (btnHomeFriendsEl) {
-    btnHomeFriendsEl.addEventListener("click", () => openFriendsModal());
+    btnHomeFriendsEl.addEventListener("click", () => openFriendsModal("leaderboard"));
   }
   if (btnHomeDailyEl) {
     btnHomeDailyEl.addEventListener("click", () => openDailyRewardsModal());
@@ -1851,13 +2166,14 @@ function bumpScore() {
 }
 
 function syncChargesUI() {
-  badgeHintEl.textContent = String(charges.hint);
-  badgeUndoEl.textContent = String(charges.undo);
-  badgeShuffleEl.textContent = String(charges.shuffle);
+  const lockedByDuel = Boolean(activeDuel);
+  badgeHintEl.textContent = lockedByDuel ? "🔒" : String(charges.hint);
+  badgeUndoEl.textContent = lockedByDuel ? "🔒" : String(charges.undo);
+  badgeShuffleEl.textContent = lockedByDuel ? "🔒" : String(charges.shuffle);
 
-  btnHintEl.disabled = charges.hint <= 0;
-  btnUndoEl.disabled = charges.undo <= 0;
-  btnShuffleEl.disabled = charges.shuffle <= 0;
+  btnHintEl.disabled = lockedByDuel || charges.hint <= 0;
+  btnUndoEl.disabled = lockedByDuel || charges.undo <= 0;
+  btnShuffleEl.disabled = lockedByDuel || charges.shuffle <= 0;
 }
 
 function getMagnetExtraPoints(stateRef) {
@@ -1919,6 +2235,11 @@ function syncUI(status = "ok") {
   movesLeftEl.textContent = String(movesCount);
 
   syncChargesUI();
+
+  if (activeDuel && (status === "completed" || status === "tray_full" || status === "no_moves")) {
+    finishDuelRound(status === "completed");
+    return;
+  }
 
   if (status === "completed") {
     clearInterval(timerId);
@@ -2042,7 +2363,7 @@ function handleTileSelect(tileId) {
 }
 
 function handleShuffle() {
-  if (!state || state.isResolvingMatch || charges.shuffle <= 0) return;
+  if (activeDuel || !state || state.isResolvingMatch || charges.shuffle <= 0) return;
   if (!consumeCharge("shuffle", 1)) return;
 
   hintIds = [];
@@ -2061,6 +2382,8 @@ function handleShuffle() {
 }
 
 function loadLevel(level, forceNewSeed = false) {
+  activeDuel = null;
+  if (levelInputEl) levelInputEl.disabled = false;
   closeTour(false);
   clearTimeout(matchTimeoutId);
   clearTimeout(matchWatchdogId);
@@ -2184,11 +2507,12 @@ window.addEventListener("resize", () => {
 
 if (levelInputEl) {
   levelInputEl.addEventListener("change", () => {
+    if (activeDuel) return;
     loadLevel(levelInputEl.value, false);
     levelInputEl.blur();
   });
   levelInputEl.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") {
+    if (e.key === "Enter" && !activeDuel) {
       loadLevel(levelInputEl.value, false);
       levelInputEl.blur();
     }
@@ -2203,7 +2527,7 @@ if (playerNameBtnEl) {
 }
 
 btnUndoEl.addEventListener("click", () => {
-  if (!state || state.isResolvingMatch || charges.undo <= 0) return;
+  if (activeDuel || !state || state.isResolvingMatch || charges.undo <= 0) return;
   hintIds = [];
   clearHintRings();
   comboStreak = 0;
@@ -2217,7 +2541,7 @@ btnUndoEl.addEventListener("click", () => {
 btnShuffleEl.addEventListener("click", handleShuffle);
 
 btnHintEl.addEventListener("click", () => {
-  if (!state || state.isResolvingMatch || charges.hint <= 0) return;
+  if (activeDuel || !state || state.isResolvingMatch || charges.hint <= 0) return;
   const moves = findValidMoves(state);
   if (moves.length > 0) {
     consumeCharge("hint", 1);

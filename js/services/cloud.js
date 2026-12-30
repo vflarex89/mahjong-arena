@@ -6,6 +6,7 @@ import {
   getDoc,
   getDocs,
   setDoc,
+  addDoc,
   updateDoc,
   onSnapshot,
   query,
@@ -19,6 +20,14 @@ import {
 
 const FRIEND_CODE_STORAGE_KEY = "mahjong_arena_friend_code";
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+const DUEL_TIER_LEVELS = [
+  { cls: "easy", label: "Facile", level: 3 },
+  { cls: "medium", label: "Intermedio", level: 10 },
+  { cls: "hard", label: "Difficile", level: 22 },
+  { cls: "super-hard", label: "Super Difficile", level: 40 },
+  { cls: "extreme", label: "Estremo", level: 60 }
+];
 
 const firebaseConfig = {
   apiKey: "AIzaSyDKCo1hYYnxBqnM-VKZzzJUr8gkuZPqf7c",
@@ -341,6 +350,173 @@ export function subscribeToSocial(myCode, onUpdate) {
 
       friends.sort(sortByRank);
       onUpdate({ friends, incomingRequests, sentRequests });
+    },
+    () => {}
+  );
+}
+
+function pickRandomDuelBoards() {
+  const pool = [...DUEL_TIER_LEVELS];
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, 3).map((tier, idx) => ({
+    round: idx + 1,
+    cls: tier.cls,
+    label: tier.label,
+    level: tier.level,
+    seed: Math.floor(100000 + Math.random() * 899999)
+  }));
+}
+
+export function evaluateDuelOutcome(duel) {
+  const [codeA, codeB] = Array.isArray(duel?.participants) ? duel.participants : [];
+  if (!codeA || !codeB) return null;
+  const resA = duel.results?.[codeA];
+  const resB = duel.results?.[codeB];
+  if (!resA || !resB) return null;
+
+  let winsA = 0;
+  let winsB = 0;
+  const roundsA = Array.isArray(resA.rounds) ? resA.rounds : [];
+  const roundsB = Array.isArray(resB.rounds) ? resB.rounds : [];
+
+  for (let i = 0; i < 3; i++) {
+    const rA = roundsA[i] || { completed: false, score: 0, tilesRemoved: 0 };
+    const rB = roundsB[i] || { completed: false, score: 0, tilesRemoved: 0 };
+
+    if (rA.completed && !rB.completed) {
+      winsA += 1;
+    } else if (!rA.completed && rB.completed) {
+      winsB += 1;
+    } else if (rA.completed && rB.completed) {
+      if ((Number(rA.score) || 0) > (Number(rB.score) || 0)) winsA += 1;
+      else if ((Number(rB.score) || 0) > (Number(rA.score) || 0)) winsB += 1;
+    } else {
+      if ((Number(rA.tilesRemoved) || 0) > (Number(rB.tilesRemoved) || 0)) winsA += 1;
+      else if ((Number(rB.tilesRemoved) || 0) > (Number(rA.tilesRemoved) || 0)) winsB += 1;
+    }
+  }
+
+  const totalA = Number(resA.totalScore) || 0;
+  const totalB = Number(resB.totalScore) || 0;
+
+  let winnerCode = "draw";
+  if (winsA > winsB) winnerCode = codeA;
+  else if (winsB > winsA) winnerCode = codeB;
+  else if (totalA > totalB) winnerCode = codeA;
+  else if (totalB > totalA) winnerCode = codeB;
+
+  return {
+    winnerCode,
+    roundsWon: { [codeA]: winsA, [codeB]: winsB },
+    totalScores: { [codeA]: totalA, [codeB]: totalB }
+  };
+}
+
+export async function createDuelChallenge(myProfile, friendProfile) {
+  if (!db || !myProfile?.code || !friendProfile?.code) return null;
+  try {
+    const boards = pickRandomDuelBoards();
+    const now = Date.now();
+    const payload = {
+      participants: [myProfile.code, friendProfile.code],
+      challengerCode: myProfile.code,
+      opponentCode: friendProfile.code,
+      players: {
+        [myProfile.code]: {
+          code: myProfile.code,
+          name: myProfile.name || myProfile.code,
+          avatarId: myProfile.avatarId || "dragon",
+          nationality: myProfile.nationality || "WORLD"
+        },
+        [friendProfile.code]: {
+          code: friendProfile.code,
+          name: friendProfile.name || friendProfile.code,
+          avatarId: friendProfile.avatarId || "dragon",
+          nationality: friendProfile.nationality || "WORLD"
+        }
+      },
+      boards,
+      results: {},
+      status: "pending",
+      winnerCode: null,
+      roundsWon: null,
+      createdAtMs: now,
+      updatedAtMs: now,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    };
+    const docRef = await addDoc(collection(db, "duels"), payload);
+    return { id: docRef.id, ...payload };
+  } catch {
+    return null;
+  }
+}
+
+export async function submitDuelResult(duelId, myCode, playerResult) {
+  if (!db || !duelId || !myCode) return null;
+  try {
+    const ref = doc(db, "duels", duelId);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) return null;
+
+    const current = snap.data();
+    const nextResults = {
+      ...(current.results || {}),
+      [myCode]: {
+        rounds: playerResult.rounds,
+        totalScore: Math.max(0, Math.floor(Number(playerResult.totalScore) || 0)),
+        finishedAtMs: Date.now()
+      }
+    };
+
+    const merged = { ...current, results: nextResults };
+    const outcome = evaluateDuelOutcome(merged);
+
+    const updatePayload = {
+      [`results.${myCode}`]: nextResults[myCode],
+      updatedAtMs: Date.now(),
+      updatedAt: serverTimestamp()
+    };
+
+    if (outcome) {
+      updatePayload.status = "completed";
+      updatePayload.winnerCode = outcome.winnerCode;
+      updatePayload.roundsWon = outcome.roundsWon;
+    }
+
+    await updateDoc(ref, updatePayload);
+    return {
+      id: duelId,
+      ...merged,
+      status: outcome ? "completed" : "pending",
+      winnerCode: outcome ? outcome.winnerCode : null,
+      roundsWon: outcome ? outcome.roundsWon : null
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function subscribeToDuels(myCode, onUpdate) {
+  if (!db || !myCode || typeof onUpdate !== "function") return () => {};
+  const q = query(
+    collection(db, "duels"),
+    where("participants", "array-contains", myCode),
+    limit(20)
+  );
+
+  return onSnapshot(
+    q,
+    (snap) => {
+      const list = [];
+      snap.forEach((docSnap) => {
+        list.push({ id: docSnap.id, ...docSnap.data() });
+      });
+      list.sort((a, b) => (Number(b.updatedAtMs) || 0) - (Number(a.updatedAtMs) || 0));
+      onUpdate(list);
     },
     () => {}
   );
