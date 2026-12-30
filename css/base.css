@@ -178,25 +178,25 @@ svg {
 
 .home-hub {
   width: min(460px, 100%);
-  padding: 22px 18px;
+  padding: 20px 18px;
   border-radius: 22px;
   background: linear-gradient(180deg, rgba(26, 20, 16, 0.96) 0%, rgba(11, 28, 22, 0.98) 100%);
   border: 1.5px solid rgba(244, 201, 93, 0.52);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 11px;
   text-align: center;
 }
 
 .home-logo {
-  width: min(140px, 36vw);
+  width: min(130px, 34vw);
   height: auto;
   border-radius: 18px;
 }
 
 .home-title {
-  font-size: clamp(1.25rem, 5vw, 1.6rem);
+  font-size: clamp(1.2rem, 5vw, 1.55rem);
   font-weight: 900;
   color: var(--accent);
   text-transform: uppercase;
@@ -208,7 +208,7 @@ svg {
   background: rgba(244, 201, 93, 0.14);
   border: 1px solid rgba(244, 201, 93, 0.35);
   color: var(--accent);
-  font-size: 0.85rem;
+  font-size: 0.84rem;
   font-weight: 800;
 }
 
@@ -252,6 +252,37 @@ svg {
   height: 24px;
 }
 
+.home-featured-actions {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.home-featured-btn {
+  position: relative;
+  padding: 11px 10px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1.5px solid rgba(244, 201, 93, 0.55);
+  background: linear-gradient(180deg, rgba(46, 110, 86, 0.9) 0%, rgba(20, 58, 45, 0.96) 100%);
+  color: var(--accent);
+}
+
+.home-featured-emoji {
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.home-featured-label {
+  font-size: 0.82rem;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+}
+
 .home-actions {
   width: 100%;
   display: grid;
@@ -261,21 +292,21 @@ svg {
 
 .home-icon-tile {
   position: relative;
-  padding: 12px 6px;
+  padding: 11px 6px;
   border-radius: 14px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 88px;
+  min-height: 84px;
   border: 1.5px solid rgba(244, 201, 93, 0.42);
   background: linear-gradient(180deg, rgba(39, 95, 75, 0.84) 0%, rgba(18, 50, 39, 0.94) 100%);
 }
 
 .home-icon-visual {
-  width: 42px;
-  height: 42px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   display: inline-flex;
   align-items: center;
@@ -285,8 +316,8 @@ svg {
 }
 
 .home-svg-icon {
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   fill: none;
   stroke: var(--accent);
   stroke-width: 2;
@@ -529,6 +560,7 @@ button:not(.tile):disabled {
   font-weight: 800;
   background: #2e7d32;
   color: #f0fdf4;
+  white-space: nowrap;
 }
 
 .badge.medium { background: #1976d2; }
@@ -930,22 +962,27 @@ button:not(.tile):disabled {
 .friends-tabs {
   width: 100%;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
   padding: 4px;
   border-radius: 12px;
   background: rgba(0, 0, 0, 0.34);
   border: 1px solid rgba(244, 201, 93, 0.22);
 }
 
+.friends-tabs.two-cols {
+  grid-template-columns: repeat(2, 1fr);
+}
+
 .friends-tab-btn {
-  padding: 8px 10px;
+  padding: 7px 4px;
   border-radius: 9px;
   border: 1px solid transparent;
   background: transparent;
   color: rgba(245, 243, 236, 0.76);
-  font-size: 0.84rem;
+  font-size: 0.76rem;
   font-weight: 800;
+  white-space: nowrap;
 }
 
 .friends-tab-btn.active {
@@ -961,12 +998,70 @@ button:not(.tile):disabled {
   gap: 10px;
 }
 
+.duels-list,
 .leaderboard-list,
 .friend-list {
   width: 100%;
   display: flex;
   flex-direction: column;
   gap: 7px;
+}
+
+.duel-card {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(244, 201, 93, 0.26);
+  text-align: left;
+}
+
+.duel-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.duel-boards-line {
+  font-size: 0.72rem;
+  color: rgba(245, 243, 236, 0.72);
+}
+
+.duel-summary {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--accent);
+}
+
+.duel-badge {
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.duel-badge.win {
+  background: rgba(34, 211, 123, 0.2);
+  color: #86efac;
+  border: 1px solid rgba(34, 211, 123, 0.5);
+}
+
+.duel-badge.lose {
+  background: rgba(239, 68, 68, 0.2);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.5);
+}
+
+.duel-badge.draw,
+.duel-badge.wait {
+  background: rgba(244, 201, 93, 0.16);
+  color: var(--accent);
+  border: 1px solid rgba(244, 201, 93, 0.45);
 }
 
 .leaderboard-row,
@@ -1085,6 +1180,12 @@ button:not(.tile):disabled {
   background: linear-gradient(180deg, #ffe082 0%, #d99b1e 100%);
   color: #0b1e18;
   border-color: #fff3c4;
+}
+
+.friend-btn-duel {
+  background: rgba(244, 201, 93, 0.18);
+  border-color: rgba(244, 201, 93, 0.6);
+  color: var(--accent);
 }
 
 .friend-btn-danger {

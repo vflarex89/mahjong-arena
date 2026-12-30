@@ -321,9 +321,12 @@ const homePlayerPreviewEl = document.getElementById("home-player-preview");
 const homeProfileIconEl = document.getElementById("home-profile-icon");
 const homeProfileDotEl = document.getElementById("home-profile-dot");
 const homeFriendsDotEl = document.getElementById("home-friends-dot");
+const homeDuelsDotEl = document.getElementById("home-duels-dot");
 const homeDailyDotEl = document.getElementById("home-daily-dot");
 const btnHomeProfileEl = document.getElementById("btn-home-profile");
 const btnHomeFriendsEl = document.getElementById("btn-home-friends");
+const btnHomeDuelsEl = document.getElementById("btn-home-duels");
+const btnHomeLeaderboardEl = document.getElementById("btn-home-leaderboard");
 const btnHomePlayEl = document.getElementById("btn-home-play");
 const btnHomeDailyEl = document.getElementById("btn-home-daily");
 const btnMenuEl = document.getElementById("btn-menu");
@@ -667,33 +670,12 @@ function buildLeaderboardRowEl(entry, rankLabel) {
   return row;
 }
 
-function attachGlobalLeaderboardToVictoryModal(syncPromise, currentLevel) {
-  const card = modalRootEl.querySelector(".modal-card");
-  if (!card) return;
-
-  const box = document.createElement("div");
-  box.className = "global-lb-box";
-
-  const header = document.createElement("div");
-  header.className = "global-lb-header";
-  header.textContent = "🌍 Classifica Globale";
-
-  const list = document.createElement("div");
-  list.className = "global-lb-list";
-
+function populateGlobalLeaderboardList(listEl, syncPromise, currentLevel, maxRows = 15) {
+  listEl.innerHTML = "";
   const loading = document.createElement("div");
   loading.className = "global-lb-loading";
   loading.textContent = "Caricamento classifica...";
-  list.appendChild(loading);
-
-  box.append(header, list);
-
-  const actionsEl = card.querySelector(".modal-actions");
-  if (actionsEl) {
-    card.insertBefore(box, actionsEl);
-  } else {
-    card.appendChild(box);
-  }
+  listEl.appendChild(loading);
 
   const meEntry = {
     code: playerFriendCode,
@@ -707,10 +689,10 @@ function attachGlobalLeaderboardToVictoryModal(syncPromise, currentLevel) {
 
   Promise.resolve(syncPromise)
     .catch(() => {})
-    .then(() => fetchGlobalLeaderboard(15))
+    .then(() => fetchGlobalLeaderboard(maxRows))
     .then((rows) => {
-      if (!box.isConnected) return;
-      list.innerHTML = "";
+      if (!listEl.isConnected) return;
+      listEl.innerHTML = "";
 
       const entries = (Array.isArray(rows) ? rows : []).map((r) => ({
         code: r.code,
@@ -733,7 +715,7 @@ function attachGlobalLeaderboardToVictoryModal(syncPromise, currentLevel) {
       entries.forEach((entry, idx) => {
         const rank = idx + 1;
         const label = rank === 1 ? "🥇" : rank === 2 ? "🥈" : rank === 3 ? "🥉" : `#${rank}`;
-        list.appendChild(buildLeaderboardRowEl(entry, label));
+        listEl.appendChild(buildLeaderboardRowEl(entry, label));
       });
 
       const includedMe = entries.some((e) => e.isMe);
@@ -741,10 +723,167 @@ function attachGlobalLeaderboardToVictoryModal(syncPromise, currentLevel) {
         const sep = document.createElement("div");
         sep.className = "global-lb-sep";
         sep.textContent = "•••";
-        list.appendChild(sep);
-        list.appendChild(buildLeaderboardRowEl(meEntry, "—"));
+        listEl.appendChild(sep);
+        listEl.appendChild(buildLeaderboardRowEl(meEntry, "—"));
       }
     });
+}
+
+function attachGlobalLeaderboardToVictoryModal(syncPromise, currentLevel) {
+  const card = modalRootEl.querySelector(".modal-card");
+  if (!card) return;
+
+  const box = document.createElement("div");
+  box.className = "global-lb-box";
+
+  const header = document.createElement("div");
+  header.className = "global-lb-header";
+  header.textContent = "🌍 Classifica Globale";
+
+  const list = document.createElement("div");
+  list.className = "global-lb-list";
+
+  box.append(header, list);
+
+  const actionsEl = card.querySelector(".modal-actions");
+  if (actionsEl) {
+    card.insertBefore(box, actionsEl);
+  } else {
+    card.appendChild(box);
+  }
+
+  populateGlobalLeaderboardList(list, syncPromise, currentLevel, 15);
+}
+
+function openLeaderboardModal(initialTab = "global") {
+  if (!playerName) {
+    openProfileModal(() => openLeaderboardModal(initialTab), true);
+    return;
+  }
+
+  const syncPromise = pushProfileToCloud();
+  hideModal(modalRootEl);
+
+  let activeTab = initialTab;
+
+  const backdrop = document.createElement("div");
+  backdrop.className = "modal-backdrop";
+
+  const card = document.createElement("div");
+  card.className = "modal-card";
+
+  const title = document.createElement("h2");
+  title.className = "modal-title";
+  title.textContent = "🏆 Classifiche";
+
+  const tabsBar = document.createElement("div");
+  tabsBar.className = "friends-tabs two-cols";
+
+  const tabGlobalBtn = document.createElement("button");
+  tabGlobalBtn.type = "button";
+  tabGlobalBtn.className = "friends-tab-btn";
+  tabGlobalBtn.textContent = "🌍 Globale";
+
+  const tabFriendsBtn = document.createElement("button");
+  tabFriendsBtn.type = "button";
+  tabFriendsBtn.className = "friends-tab-btn";
+  tabFriendsBtn.textContent = "👥 Amici";
+
+  tabsBar.append(tabGlobalBtn, tabFriendsBtn);
+
+  const globalPanel = document.createElement("div");
+  globalPanel.className = "friends-tab-panel";
+  const globalList = document.createElement("div");
+  globalList.className = "leaderboard-list";
+  globalPanel.appendChild(globalList);
+
+  const friendsPanel = document.createElement("div");
+  friendsPanel.className = "friends-tab-panel";
+  const friendsLbList = document.createElement("div");
+  friendsLbList.className = "leaderboard-list";
+  friendsPanel.appendChild(friendsLbList);
+
+  const actions = document.createElement("div");
+  actions.className = "modal-actions";
+  const closeBtn = document.createElement("button");
+  closeBtn.type = "button";
+  closeBtn.textContent = t("close");
+  closeBtn.addEventListener("click", () => hideModal(modalRootEl));
+  actions.appendChild(closeBtn);
+
+  function renderFriendsLb() {
+    friendsLbList.innerHTML = "";
+    const meEntry = {
+      code: playerFriendCode,
+      name: playerName,
+      avatarId: playerAvatarId,
+      nationality: playerNationality,
+      level: getLastLevel(),
+      totalScore: playerTotalScore,
+      isMe: true
+    };
+
+    const entries = [
+      meEntry,
+      ...socialState.friends
+        .filter((f) => f.code !== playerFriendCode)
+        .map((f) => ({
+          code: f.code,
+          name: f.name || f.code,
+          avatarId: f.avatarId,
+          nationality: f.nationality,
+          level: Math.max(1, Number(f.level) || 1),
+          totalScore: Math.max(0, Math.floor(Number(f.totalScore) || 0)),
+          isMe: false
+        }))
+    ];
+
+    entries.sort((a, b) => (b.level !== a.level ? b.level - a.level : b.totalScore - a.totalScore));
+
+    entries.forEach((entry, index) => {
+      const rank = index + 1;
+      const label = rank === 1 ? "🥇" : rank === 2 ? "🥈" : rank === 3 ? "🥉" : `#${rank}`;
+      friendsLbList.appendChild(buildLeaderboardRowEl(entry, label));
+    });
+
+    if (socialState.friends.length === 0) {
+      const hint = document.createElement("div");
+      hint.className = "friend-empty";
+      hint.textContent = "Aggiungi amici dalla sezione Amici per sfidarli in classifica!";
+      friendsLbList.appendChild(hint);
+    }
+  }
+
+  function setTab(nextTab) {
+    activeTab = nextTab;
+    tabGlobalBtn.classList.toggle("active", activeTab === "global");
+    tabFriendsBtn.classList.toggle("active", activeTab === "friends");
+    globalPanel.style.display = activeTab === "global" ? "flex" : "none";
+    friendsPanel.style.display = activeTab === "friends" ? "flex" : "none";
+  }
+
+  tabGlobalBtn.addEventListener("click", () => setTab("global"));
+  tabFriendsBtn.addEventListener("click", () => setTab("friends"));
+
+  backdrop.addEventListener("click", (e) => {
+    if (e.target === backdrop) hideModal(modalRootEl);
+  });
+
+  card.append(title, tabsBar, globalPanel, friendsPanel, actions);
+  backdrop.appendChild(card);
+  modalRootEl.appendChild(backdrop);
+
+  setTab(activeTab);
+  populateGlobalLeaderboardList(globalList, syncPromise, getLastLevel(), 20);
+  renderFriendsLb();
+
+  fetchSocialSnapshot(playerFriendCode).then((fresh) => {
+    socialState = fresh;
+    syncFriendsBadgeUI();
+    if (friendsLbList.isConnected) {
+      renderFriendsLb();
+    }
+  });
 }
 
 function savePlayerProfile(name, avatarId) {
@@ -840,10 +979,16 @@ function getPendingDuelsCount() {
 }
 
 function syncFriendsBadgeUI() {
-  if (!homeFriendsDotEl) return;
-  const count = socialState.incomingRequests.length + getPendingDuelsCount();
-  homeFriendsDotEl.textContent = String(count);
-  homeFriendsDotEl.hidden = count <= 0;
+  if (homeFriendsDotEl) {
+    const reqCount = socialState.incomingRequests.length;
+    homeFriendsDotEl.textContent = String(reqCount);
+    homeFriendsDotEl.hidden = reqCount <= 0;
+  }
+  if (homeDuelsDotEl) {
+    const duelCount = getPendingDuelsCount();
+    homeDuelsDotEl.textContent = String(duelCount);
+    homeDuelsDotEl.hidden = duelCount <= 0;
+  }
 }
 
 function startDuelSession(duel) {
@@ -966,7 +1111,7 @@ async function finishDuelRound(completed) {
       variant: "victory",
       badgeText: "⚔️ Duello 1vs1 · 3/3 Completati",
       title: "Sfida completata!",
-      message: `In attesa che ${duelSnapshot.opponentName} completi le sue 3 tavole. Troverai il verdetto nella scheda Duelli.`,
+      message: `In attesa che ${duelSnapshot.opponentName} completi le sue 3 tavole. Troverai il verdetto nella sezione Duelli.`,
       scoreCounter: {
         label: "Totale 3 Tavole",
         value: totalDuelScore
@@ -1014,7 +1159,7 @@ async function finishDuelRound(completed) {
   });
 }
 
-function openFriendsModal(initialTab = "leaderboard") {
+function openFriendsModal(initialTab = "friends") {
   if (!playerName) {
     openProfileModal(() => openFriendsModal(initialTab), true);
     return;
@@ -1035,7 +1180,7 @@ function openFriendsModal(initialTab = "leaderboard") {
 
   const title = document.createElement("h2");
   title.className = "modal-title";
-  title.textContent = t("friendsTitle");
+  title.textContent = activeTab === "duels" ? "⚔️ Duelli 1vs1" : t("friendsTitle");
 
   const tabsBar = document.createElement("div");
   tabsBar.className = "friends-tabs";
@@ -1137,6 +1282,12 @@ function openFriendsModal(initialTab = "leaderboard") {
 
   function setTab(nextTab) {
     activeTab = nextTab;
+    title.textContent =
+      activeTab === "duels"
+        ? "⚔️ Duelli 1vs1"
+        : activeTab === "leaderboard"
+          ? "🏆 Classifica Amici"
+          : t("friendsTitle");
     tabLeaderboardBtn.classList.toggle("active", activeTab === "leaderboard");
     tabDuelsBtn.classList.toggle("active", activeTab === "duels");
     tabFriendsBtn.classList.toggle("active", activeTab === "friends");
@@ -1849,7 +2000,13 @@ function initHomeScreen() {
     btnHomeProfileEl.addEventListener("click", () => openProfileModal(null, false));
   }
   if (btnHomeFriendsEl) {
-    btnHomeFriendsEl.addEventListener("click", () => openFriendsModal("leaderboard"));
+    btnHomeFriendsEl.addEventListener("click", () => openFriendsModal("friends"));
+  }
+  if (btnHomeDuelsEl) {
+    btnHomeDuelsEl.addEventListener("click", () => openFriendsModal("duels"));
+  }
+  if (btnHomeLeaderboardEl) {
+    btnHomeLeaderboardEl.addEventListener("click", () => openLeaderboardModal("global"));
   }
   if (btnHomeDailyEl) {
     btnHomeDailyEl.addEventListener("click", () => openDailyRewardsModal());
