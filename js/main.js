@@ -48,6 +48,7 @@ import {
   clearHintRings
 } from "./ui/boardView.js";
 import { showModal, hideModal } from "./ui/modals.js";
+import { openMinigamesHub, getAvailableMinigamesCount } from "./ui/minigames.js";
 
 const MATCH_FADE_MS = 340;
 const COMBO_WINDOW_MS = 3200;
@@ -61,6 +62,17 @@ const USERNAME_STORAGE_KEY = "mahjong_arena_username";
 const AVATAR_STORAGE_KEY = "mahjong_arena_avatar";
 const TOTAL_SCORE_STORAGE_KEY = "mahjong_arena_total_score";
 const DAILY_REWARD_STORAGE_KEY = "mahjong_arena_daily_reward";
+const MAGIC_CHARGE_STORAGE_KEY = "mahjong_arena_magic_charges";
+const FRAMES_STORAGE_KEY = "mahjong_arena_unlocked_frames";
+const SELECTED_FRAME_STORAGE_KEY = "mahjong_arena_selected_frame";
+
+const PROFILE_FRAMES = [
+  { id: "none", label: "Standard" },
+  { id: "gold-dragon", label: "🐉 Drago d'Oro" },
+  { id: "jade-royal", label: "💚 Giada Reale" },
+  { id: "lightning", label: "⚡ Fulmine Blu" }
+];
+
 const PRAISE_WORDS = [
   "Grande!",
   "Perfetto!",
@@ -322,11 +334,13 @@ const homeProfileIconEl = document.getElementById("home-profile-icon");
 const homeProfileDotEl = document.getElementById("home-profile-dot");
 const homeFriendsDotEl = document.getElementById("home-friends-dot");
 const homeDuelsDotEl = document.getElementById("home-duels-dot");
+const homeMinigamesDotEl = document.getElementById("home-minigames-dot");
 const homeDailyDotEl = document.getElementById("home-daily-dot");
 const btnHomeProfileEl = document.getElementById("btn-home-profile");
 const btnHomeFriendsEl = document.getElementById("btn-home-friends");
 const btnHomeDuelsEl = document.getElementById("btn-home-duels");
 const btnHomeLeaderboardEl = document.getElementById("btn-home-leaderboard");
+const btnHomeMinigamesEl = document.getElementById("btn-home-minigames");
 const btnHomePlayEl = document.getElementById("btn-home-play");
 const btnHomeDailyEl = document.getElementById("btn-home-daily");
 const btnMenuEl = document.getElementById("btn-menu");
@@ -340,9 +354,11 @@ const progressFillEl = document.getElementById("progress-fill");
 const badgeHintEl = document.getElementById("badge-hint");
 const badgeUndoEl = document.getElementById("badge-undo");
 const badgeShuffleEl = document.getElementById("badge-shuffle");
+const badgeMagicEl = document.getElementById("badge-magic");
 const btnHintEl = document.getElementById("btn-hint");
 const btnUndoEl = document.getElementById("btn-undo");
 const btnShuffleEl = document.getElementById("btn-shuffle");
+const btnMagicEl = document.getElementById("btn-magic");
 const btnHelpEl = document.getElementById("btn-help");
 const playerNameBtnEl = document.getElementById("player-name-btn");
 const tilesLeftEl = document.getElementById("tiles-left");
@@ -368,6 +384,9 @@ let pausedAtMs = 0;
 let activeDuel = null;
 
 let charges = getSavedCharges();
+let magicCharges = getSavedMagicCharges();
+let unlockedFrames = getSavedUnlockedFrames();
+let selectedFrameId = getSavedSelectedFrame();
 let playerName = getSavedUsername();
 let playerAvatarId = getSavedAvatarId();
 let playerTotalScore = getSavedTotalScore();
@@ -377,6 +396,98 @@ const playerFriendCode = getOrCreateFriendCode();
 let socialState = { friends: [], incomingRequests: [], sentRequests: [] };
 let duelsList = [];
 let refreshFriendsModalFn = null;
+
+function getSavedMagicCharges() {
+  try {
+    return Math.max(0, Math.floor(Number(localStorage.getItem(MAGIC_CHARGE_STORAGE_KEY)) || 0));
+  } catch {
+    return 0;
+  }
+}
+
+function addMagicCharges(amount = 1) {
+  magicCharges = Math.max(0, magicCharges + amount);
+  try {
+    localStorage.setItem(MAGIC_CHARGE_STORAGE_KEY, String(magicCharges));
+  } catch {}
+  syncChargesUI();
+}
+
+function getSavedUnlockedFrames() {
+  try {
+    const raw = localStorage.getItem(FRAMES_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    const list = Array.isArray(parsed) ? parsed : [];
+    return Array.from(new Set(["none", ...list]));
+  } catch {
+    return ["none"];
+  }
+}
+
+function getSavedSelectedFrame() {
+  try {
+    const val = (localStorage.getItem(SELECTED_FRAME_STORAGE_KEY) || "none").trim();
+    return PROFILE_FRAMES.some((f) => f.id === val) ? val : "none";
+  } catch {
+    return "none";
+  }
+}
+
+function unlockProfileFrame(frameId) {
+  if (!unlockedFrames.includes(frameId)) {
+    unlockedFrames.push(frameId);
+    try {
+      localStorage.setItem(FRAMES_STORAGE_KEY, JSON.stringify(unlockedFrames));
+    } catch {}
+  }
+  selectedFrameId = frameId;
+  try {
+    localStorage.setItem(SELECTED_FRAME_STORAGE_KEY, frameId);
+  } catch {}
+  syncPlayerProfileUI();
+}
+
+function setSelectedFrame(frameId) {
+  if (!unlockedFrames.includes(frameId)) return;
+  selectedFrameId = frameId;
+  try {
+    localStorage.setItem(SELECTED_FRAME_STORAGE_KEY, frameId);
+  } catch {}
+  syncPlayerProfileUI();
+}
+
+function getFrameClass(frameId) {
+  return frameId && frameId !== "none" ? `frame-${frameId}` : "";
+}
+
+function syncMinigamesBadgeUI() {
+  if (!homeMinigamesDotEl) return;
+  const count = getAvailableMinigamesCount();
+  homeMinigamesDotEl.textContent = String(count);
+  homeMinigamesDotEl.hidden = count <= 0;
+}
+
+function handleMinigameWin(gameType) {
+  const lockedFrames = PROFILE_FRAMES.filter((f) => f.id !== "none" && !unlockedFrames.includes(f.id));
+  if (lockedFrames.length > 0 && Math.random() < 0.45) {
+    const chosen = lockedFrames[Math.floor(Math.random() * lockedFrames.length)];
+    unlockProfileFrame(chosen.id);
+    addMagicCharges(1);
+    return `Hai sbloccato la cornice esclusiva ${chosen.label} + 1 ⚡ Fulmine del Drago!`;
+  }
+  addMagicCharges(1);
+  return gameType === "blitz"
+    ? "Hai vinto +1 ⚡ Fulmine del Drago (elimina 2 coppie all'istante)!"
+    : "Hai vinto +1 ⚡ Fulmine del Drago (esclusivo dei minigiochi)!";
+}
+
+function handleMinigameConsolation(gameType, dragonsFound = 0) {
+  if (gameType === "hunt" && dragonsFound === 1) {
+    addCharges("hint", 1);
+    return "Premio consolazione: +1 Suggerimento! Riprova domani.";
+  }
+  return "Nessun premio questa volta. Torna domani per un nuovo tentativo!";
+}
 
 function getSavedTotalScore() {
   try {
@@ -642,6 +753,7 @@ function pushProfileToCloud(levelOverride = null) {
 function buildLeaderboardRowEl(entry, rankLabel) {
   const avatar = getAvatarById(entry.avatarId);
   const nat = getNationalityByCode(entry.nationality);
+  const frameCls = entry.isMe ? getFrameClass(selectedFrameId) : "";
 
   const row = document.createElement("div");
   row.className = "leaderboard-row";
@@ -653,7 +765,7 @@ function buildLeaderboardRowEl(entry, rankLabel) {
 
   const info = document.createElement("div");
   info.className = "friend-info";
-  info.innerHTML = `<span class="avatar-mini">${avatar.svg}</span><span class="player-flag" title="${nat.label}">${nat.svg}</span><span class="friend-name"></span>`;
+  info.innerHTML = `<span class="avatar-mini ${frameCls}">${avatar.svg}</span><span class="player-flag" title="${nat.label}">${nat.svg}</span><span class="friend-name"></span>`;
   info.querySelector(".friend-name").textContent = entry.isMe ? `${entry.name} (Tu)` : entry.name;
 
   const meta = document.createElement("div");
@@ -906,10 +1018,12 @@ function savePlayerProfile(name, avatarId) {
 function syncPlayerProfileUI() {
   const avatar = getAvatarById(playerAvatarId);
   const nat = getNationalityByCode(playerNationality);
+  const frameCls = getFrameClass(selectedFrameId);
   const flagHtml = nat.svg ? `<span class="player-flag" title="${nat.label}">${nat.svg}</span>` : "";
 
   if (homeProfileIconEl) {
     homeProfileIconEl.innerHTML = avatar.svg;
+    homeProfileIconEl.className = `home-icon-visual ${frameCls}`.trim();
   }
 
   if (homeProfileDotEl) {
@@ -919,7 +1033,7 @@ function syncPlayerProfileUI() {
   if (homePlayerPreviewEl) {
     if (playerName) {
       homePlayerPreviewEl.classList.remove("missing");
-      homePlayerPreviewEl.innerHTML = `<span class="avatar-mini">${avatar.svg}</span>${flagHtml}<span class="player-name-text"></span>`;
+      homePlayerPreviewEl.innerHTML = `<span class="avatar-mini ${frameCls}">${avatar.svg}</span>${flagHtml}<span class="player-name-text"></span>`;
       homePlayerPreviewEl.querySelector(".player-name-text").textContent = playerName;
     } else {
       homePlayerPreviewEl.classList.add("missing");
@@ -929,7 +1043,7 @@ function syncPlayerProfileUI() {
 
   if (playerNameBtnEl) {
     if (playerName) {
-      playerNameBtnEl.innerHTML = `<span class="avatar-mini">${avatar.svg}</span>${flagHtml}<span class="player-name-text"></span>`;
+      playerNameBtnEl.innerHTML = `<span class="avatar-mini ${frameCls}">${avatar.svg}</span>${flagHtml}<span class="player-name-text"></span>`;
       playerNameBtnEl.querySelector(".player-name-text").textContent = playerName;
       playerNameBtnEl.classList.add("visible");
     } else {
@@ -1889,6 +2003,34 @@ function openProfileModal(onSaved = null, requiredForPlay = false) {
     return btn;
   });
 
+  const framePicker = document.createElement("div");
+  framePicker.className = "frame-picker";
+  const frameTitle = document.createElement("div");
+  frameTitle.className = "frame-picker-title";
+  frameTitle.textContent = "Cornici Profilo (Minigiochi)";
+  const frameRow = document.createElement("div");
+  frameRow.className = "frame-picker-row";
+
+  const frameChips = PROFILE_FRAMES.map((frame) => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "frame-chip";
+    const isUnlocked = unlockedFrames.includes(frame.id);
+    chip.textContent = isUnlocked ? frame.label : `🔒 ${frame.label}`;
+    chip.disabled = !isUnlocked;
+    if (frame.id === selectedFrameId) chip.classList.add("selected");
+    chip.addEventListener("click", () => {
+      if (!isUnlocked) return;
+      setSelectedFrame(frame.id);
+      for (const c of frameChips) c.classList.remove("selected");
+      chip.classList.add("selected");
+    });
+    frameRow.appendChild(chip);
+    return chip;
+  });
+
+  framePicker.append(frameTitle, frameRow);
+
   const actions = document.createElement("div");
   actions.className = "modal-actions";
 
@@ -1936,7 +2078,7 @@ function openProfileModal(onSaved = null, requiredForPlay = false) {
   }
 
   actions.appendChild(saveBtn);
-  card.append(title, msg, input, errorEl, avatarGrid, actions);
+  card.append(title, msg, input, errorEl, avatarGrid, framePicker, actions);
   backdrop.appendChild(card);
   modalRootEl.appendChild(backdrop);
 
@@ -1978,6 +2120,7 @@ function initHomeScreen() {
   syncPlayerProfileUI();
   syncDailyBadgeUI();
   syncFriendsBadgeUI();
+  syncMinigamesBadgeUI();
   pushProfileToCloud(getLastLevel());
 
   subscribeToSocial(playerFriendCode, (nextSocial) => {
@@ -2007,6 +2150,15 @@ function initHomeScreen() {
   }
   if (btnHomeLeaderboardEl) {
     btnHomeLeaderboardEl.addEventListener("click", () => openLeaderboardModal("global"));
+  }
+  if (btnHomeMinigamesEl) {
+    btnHomeMinigamesEl.addEventListener("click", () => {
+      openMinigamesHub(modalRootEl, {
+        onWinSpecial: handleMinigameWin,
+        onConsolation: handleMinigameConsolation,
+        onUpdateBadge: syncMinigamesBadgeUI
+      });
+    });
   }
   if (btnHomeDailyEl) {
     btnHomeDailyEl.addEventListener("click", () => openDailyRewardsModal());
@@ -2327,10 +2479,12 @@ function syncChargesUI() {
   badgeHintEl.textContent = lockedByDuel ? "🔒" : String(charges.hint);
   badgeUndoEl.textContent = lockedByDuel ? "🔒" : String(charges.undo);
   badgeShuffleEl.textContent = lockedByDuel ? "🔒" : String(charges.shuffle);
+  if (badgeMagicEl) badgeMagicEl.textContent = lockedByDuel ? "🔒" : String(magicCharges);
 
   btnHintEl.disabled = lockedByDuel || charges.hint <= 0;
   btnUndoEl.disabled = lockedByDuel || charges.undo <= 0;
   btnShuffleEl.disabled = lockedByDuel || charges.shuffle <= 0;
+  if (btnMagicEl) btnMagicEl.disabled = lockedByDuel || magicCharges <= 0;
 }
 
 function getMagnetExtraPoints(stateRef) {
@@ -2519,6 +2673,51 @@ function handleTileSelect(tileId) {
   }
 }
 
+function handleMagicBolt() {
+  if (activeDuel || !state || state.isResolvingMatch || magicCharges <= 0) return;
+  const moves = findValidMoves(state);
+  if (moves.length === 0) return;
+
+  const pickedIds = new Set();
+  const pickedPairs = [];
+  for (const [a, b] of moves) {
+    if (pickedIds.has(a.id) || pickedIds.has(b.id)) continue;
+    pickedIds.add(a.id);
+    pickedIds.add(b.id);
+    pickedPairs.push([a, b]);
+    if (pickedPairs.length >= 2) break;
+  }
+
+  if (pickedPairs.length === 0) return;
+
+  magicCharges -= 1;
+  try {
+    localStorage.setItem(MAGIC_CHARGE_STORAGE_KEY, String(magicCharges));
+  } catch {}
+
+  const hitIds = Array.from(pickedIds);
+  spawnMagnetEffect(boardEl, trayEl, hitIds);
+
+  for (const [a, b] of pickedPairs) {
+    a.state = "matched";
+    b.state = "matched";
+  }
+  state.tray = state.tray.filter((tItem) => !pickedIds.has(tItem.id));
+
+  const gained = pickedPairs.length * 180;
+  levelScore += gained;
+  bumpScore();
+  spawnMatchCallout(trayEl, `⚡ Fulmine del Drago! +${gained}`);
+
+  const allCleared = state.tiles.every((tItem) => tItem.state === "matched");
+  if (allCleared) {
+    syncUI("completed");
+  } else {
+    const remainingMoves = findValidMoves(state).length;
+    syncUI(remainingMoves === 0 ? "no_moves" : "ok");
+  }
+}
+
 function handleShuffle() {
   if (activeDuel || !state || state.isResolvingMatch || charges.shuffle <= 0) return;
   if (!consumeCharge("shuffle", 1)) return;
@@ -2696,6 +2895,10 @@ btnUndoEl.addEventListener("click", () => {
 });
 
 btnShuffleEl.addEventListener("click", handleShuffle);
+
+if (btnMagicEl) {
+  btnMagicEl.addEventListener("click", handleMagicBolt);
+}
 
 btnHintEl.addEventListener("click", () => {
   if (activeDuel || !state || state.isResolvingMatch || charges.hint <= 0) return;
