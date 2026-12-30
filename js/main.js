@@ -26,6 +26,7 @@ import {
   acceptFriendRequest,
   declineFriendRequest,
   removeFriend,
+  fetchSocialSnapshot,
   subscribeToSocial
 } from "./services/cloud.js";
 import { t, translateDifficulty, translateCategory } from "./services/i18n.js";
@@ -53,6 +54,7 @@ const SESSION_PAUSE_STORAGE_KEY = "mahjong_arena_paused_session";
 const TUTORIAL_STORAGE_KEY = "mahjong_arena_tutorial_done";
 const USERNAME_STORAGE_KEY = "mahjong_arena_username";
 const AVATAR_STORAGE_KEY = "mahjong_arena_avatar";
+const TOTAL_SCORE_STORAGE_KEY = "mahjong_arena_total_score";
 const DAILY_REWARD_STORAGE_KEY = "mahjong_arena_daily_reward";
 const PRAISE_WORDS = [
   "Grande!",
@@ -359,11 +361,29 @@ let pausedAtMs = 0;
 let charges = getSavedCharges();
 let playerName = getSavedUsername();
 let playerAvatarId = getSavedAvatarId();
+let playerTotalScore = getSavedTotalScore();
 const playerNationality = detectUserNationality();
 const playerFriendCode = getOrCreateFriendCode();
 
 let socialState = { friends: [], incomingRequests: [], sentRequests: [] };
 let refreshFriendsModalFn = null;
+
+function getSavedTotalScore() {
+  try {
+    return Math.max(0, Math.floor(Number(localStorage.getItem(TOTAL_SCORE_STORAGE_KEY)) || 0));
+  } catch {
+    return 0;
+  }
+}
+
+function addTotalScore(points) {
+  const delta = Math.max(0, Math.floor(Number(points) || 0));
+  if (delta <= 0) return;
+  playerTotalScore += delta;
+  try {
+    localStorage.setItem(TOTAL_SCORE_STORAGE_KEY, String(playerTotalScore));
+  } catch {}
+}
 
 function calculateTimeBonus(totalTiles, elapsedSeconds) {
   const pairs = Math.max(1, Math.floor(totalTiles / 2));
@@ -593,7 +613,8 @@ function pushProfileToCloud(levelOverride = null) {
     name: playerName,
     avatarId: playerAvatarId,
     nationality: playerNationality,
-    level: levelOverride ?? getLastLevel()
+    level: levelOverride ?? getLastLevel(),
+    totalScore: playerTotalScore
   });
 }
 
@@ -701,6 +722,7 @@ function openFriendsModal() {
   pushProfileToCloud();
   hideModal(modalRootEl);
 
+  let activeTab = "leaderboard";
   let lastSearchResults = [];
   let hasSearched = false;
 
@@ -713,6 +735,32 @@ function openFriendsModal() {
   const title = document.createElement("h2");
   title.className = "modal-title";
   title.textContent = t("friendsTitle");
+
+  const tabsBar = document.createElement("div");
+  tabsBar.className = "friends-tabs";
+
+  const tabLeaderboardBtn = document.createElement("button");
+  tabLeaderboardBtn.type = "button";
+  tabLeaderboardBtn.className = "friends-tab-btn active";
+  tabLeaderboardBtn.textContent = "🏆 Classifica";
+
+  const tabFriendsBtn = document.createElement("button");
+  tabFriendsBtn.type = "button";
+  tabFriendsBtn.className = "friends-tab-btn";
+  tabFriendsBtn.textContent = "👥 Amici";
+
+  tabsBar.append(tabLeaderboardBtn, tabFriendsBtn);
+
+  const leaderboardView = document.createElement("div");
+  leaderboardView.className = "friends-tab-panel";
+
+  const leaderboardList = document.createElement("div");
+  leaderboardList.className = "leaderboard-list";
+  leaderboardView.appendChild(leaderboardList);
+
+  const friendsView = document.createElement("div");
+  friendsView.className = "friends-tab-panel";
+  friendsView.style.display = "none";
 
   const searchRow = document.createElement("div");
   searchRow.className = "friend-add-row";
@@ -761,6 +809,8 @@ function openFriendsModal() {
   friendsList.className = "friend-list";
   friendsSection.append(friendsTitle, friendsList);
 
+  friendsView.append(searchRow, feedbackEl, searchSection, reqSection, friendsSection);
+
   const actions = document.createElement("div");
   actions.className = "modal-actions";
   const closeBtn = document.createElement("button");
@@ -774,6 +824,93 @@ function openFriendsModal() {
 
   closeBtn.addEventListener("click", closeModal);
   actions.appendChild(closeBtn);
+
+  function setTab(nextTab) {
+    activeTab = nextTab;
+    tabLeaderboardBtn.classList.toggle("active", activeTab === "leaderboard");
+    tabFriendsBtn.classList.toggle("active", activeTab === "friends");
+    leaderboardView.style.display = activeTab === "leaderboard" ? "flex" : "none";
+    friendsView.style.display = activeTab === "friends" ? "flex" : "none";
+    if (activeTab === "friends") {
+      requestAnimationFrame(() => searchInput.focus());
+    }
+  }
+
+  tabLeaderboardBtn.addEventListener("click", () => setTab("leaderboard"));
+  tabFriendsBtn.addEventListener("click", () => setTab("friends"));
+
+  function renderLeaderboard() {
+    leaderboardList.innerHTML = "";
+
+    const meEntry = {
+      code: playerFriendCode,
+      name: playerName,
+      avatarId: playerAvatarId,
+      nationality: playerNationality,
+      level: getLastLevel(),
+      totalScore: playerTotalScore,
+      isMe: true
+    };
+
+    const entries = [
+      meEntry,
+      ...socialState.friends
+        .filter((f) => f.code !== playerFriendCode)
+        .map((f) => ({
+          code: f.code,
+          name: f.name || f.code,
+          avatarId: f.avatarId,
+          nationality: f.nationality,
+          level: Math.max(1, Number(f.level) || 1),
+          totalScore: Math.max(0, Math.floor(Number(f.totalScore) || 0)),
+          isMe: false
+        }))
+    ];
+
+    entries.sort((a, b) => {
+      if (b.totalScore !== a.totalScore) return b.totalScore - a.totalScore;
+      return b.level - a.level;
+    });
+
+    entries.forEach((entry, index) => {
+      const rank = index + 1;
+      const avatar = getAvatarById(entry.avatarId);
+      const nat = getNationalityByCode(entry.nationality);
+
+      const row = document.createElement("div");
+      row.className = "leaderboard-row";
+      if (entry.isMe) row.classList.add("is-me");
+
+      const rankEl = document.createElement("span");
+      rankEl.className = "leaderboard-rank";
+      rankEl.textContent = rank === 1 ? "🥇" : rank === 2 ? "🥈" : rank === 3 ? "🥉" : `#${rank}`;
+
+      const info = document.createElement("div");
+      info.className = "friend-info";
+      info.innerHTML = `<span class="avatar-mini">${avatar.svg}</span><span class="player-flag" title="${nat.label}">${nat.svg}</span><span class="friend-name"></span>`;
+      info.querySelector(".friend-name").textContent = entry.isMe ? `${entry.name} (Tu)` : entry.name;
+
+      const meta = document.createElement("div");
+      meta.className = "leaderboard-meta";
+      const scoreSpan = document.createElement("span");
+      scoreSpan.className = "leaderboard-score";
+      scoreSpan.textContent = `${entry.totalScore.toLocaleString("it-IT")} pt`;
+      const lvlSpan = document.createElement("span");
+      lvlSpan.className = "leaderboard-level";
+      lvlSpan.textContent = `Liv. ${entry.level}`;
+      meta.append(scoreSpan, lvlSpan);
+
+      row.append(rankEl, info, meta);
+      leaderboardList.appendChild(row);
+    });
+
+    if (socialState.friends.length === 0) {
+      const hint = document.createElement("div");
+      hint.className = "friend-empty";
+      hint.textContent = "Aggiungi amici dalla scheda Amici per sfidarli in classifica!";
+      leaderboardList.appendChild(hint);
+    }
+  }
 
   function renderSearchResults() {
     if (!hasSearched) {
@@ -842,10 +979,14 @@ function openFriendsModal() {
   }
 
   function renderLists() {
+    const reqCount = socialState.incomingRequests.length;
+    tabFriendsBtn.textContent = reqCount > 0 ? `👥 Amici (${reqCount})` : "👥 Amici";
+
+    renderLeaderboard();
     renderSearchResults();
 
     reqList.innerHTML = "";
-    if (socialState.incomingRequests.length === 0) {
+    if (reqCount === 0) {
       reqSection.style.display = "none";
     } else {
       reqSection.style.display = "flex";
@@ -942,12 +1083,18 @@ function openFriendsModal() {
   });
 
   refreshFriendsModalFn = renderLists;
-  card.append(title, searchRow, feedbackEl, searchSection, reqSection, friendsSection, actions);
+  card.append(title, tabsBar, leaderboardView, friendsView, actions);
   backdrop.appendChild(card);
   modalRootEl.appendChild(backdrop);
   renderLists();
 
-  requestAnimationFrame(() => searchInput.focus());
+  fetchSocialSnapshot(playerFriendCode).then((fresh) => {
+    socialState = fresh;
+    syncFriendsBadgeUI();
+    if (refreshFriendsModalFn === renderLists) {
+      renderLists();
+    }
+  });
 }
 
 function getLocalDateKey(offsetDays = 0) {
@@ -1695,6 +1842,7 @@ function syncUI(status = "ok") {
 
     const timeBonus = calculateTimeBonus(totalLevelTiles, timerSeconds);
     levelScore += timeBonus;
+    addTotalScore(levelScore);
     scoreEl.textContent = String(levelScore);
 
     const rewardPower = grantCompletionReward();

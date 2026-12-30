@@ -61,23 +61,23 @@ export function getOrCreateFriendCode() {
   return code;
 }
 
-export async function syncPlayerProfileToCloud({ code, name, avatarId, nationality, level }) {
+export async function syncPlayerProfileToCloud({ code, name, avatarId, nationality, level, totalScore }) {
   if (!db || !code || !name) return;
   try {
     const ref = doc(db, "players", code);
-    await setDoc(
-      ref,
-      {
-        code,
-        name,
-        nameLower: String(name).trim().toLowerCase(),
-        avatarId: avatarId || "dragon",
-        nationality: nationality || "WORLD",
-        level: Math.max(1, Number(level) || 1),
-        updatedAt: serverTimestamp()
-      },
-      { merge: true }
-    );
+    const payload = {
+      code,
+      name,
+      nameLower: String(name).trim().toLowerCase(),
+      avatarId: avatarId || "dragon",
+      nationality: nationality || "WORLD",
+      level: Math.max(1, Number(level) || 1),
+      updatedAt: serverTimestamp()
+    };
+    if (totalScore !== undefined && totalScore !== null) {
+      payload.totalScore = Math.max(0, Math.floor(Number(totalScore) || 0));
+    }
+    await setDoc(ref, payload, { merge: true });
   } catch {}
 }
 
@@ -236,6 +236,38 @@ async function fetchPlayersByCodes(codes) {
   return results.filter(Boolean);
 }
 
+function sortByRank(a, b) {
+  const scoreDiff = (Number(b.totalScore) || 0) - (Number(a.totalScore) || 0);
+  if (scoreDiff !== 0) return scoreDiff;
+  return (Number(b.level) || 1) - (Number(a.level) || 1);
+}
+
+export async function fetchSocialSnapshot(myCode) {
+  if (!db || !myCode) {
+    return { friends: [], incomingRequests: [], sentRequests: [] };
+  }
+  try {
+    const snap = await getDoc(doc(db, "players", myCode));
+    if (!snap.exists()) {
+      return { friends: [], incomingRequests: [], sentRequests: [] };
+    }
+    const data = snap.data();
+    const friendCodes = Array.isArray(data.friends) ? data.friends : [];
+    const incomingCodes = Array.isArray(data.incomingRequests) ? data.incomingRequests : [];
+    const sentRequests = Array.isArray(data.sentRequests) ? data.sentRequests : [];
+
+    const [friends, incomingRequests] = await Promise.all([
+      fetchPlayersByCodes(friendCodes),
+      fetchPlayersByCodes(incomingCodes)
+    ]);
+
+    friends.sort(sortByRank);
+    return { friends, incomingRequests, sentRequests };
+  } catch {
+    return { friends: [], incomingRequests: [], sentRequests: [] };
+  }
+}
+
 export function subscribeToSocial(myCode, onUpdate) {
   if (!db || !myCode || typeof onUpdate !== "function") return () => {};
   const myRef = doc(db, "players", myCode);
@@ -257,7 +289,7 @@ export function subscribeToSocial(myCode, onUpdate) {
         fetchPlayersByCodes(incomingCodes)
       ]);
 
-      friends.sort((a, b) => (Number(b.level) || 1) - (Number(a.level) || 1));
+      friends.sort(sortByRank);
       onUpdate({ friends, incomingRequests, sentRequests });
     },
     () => {}
